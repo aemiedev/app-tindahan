@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "870874032466",
+    "project_id": "sar-sari-inventory-app",
+    "storage_bucket": "sar-sari-inventory-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:870874032466:android:77fd75bac977d75bc5328b",
+        "android_client_info": {
+          "package_name": "com.tindahero.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "870874032466-6tknamujev50b5gngusgh25s5e0bmigb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3HiDtEUb00LfXEyLBEenGMGjEMpDaYZU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "870874032466-6tknamujev50b5gngusgh25s5e0bmigb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

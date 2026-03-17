@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "TindaHero",
+    "slug": "tindahero",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.tindahero.app"
+    },
+    "android": {
+      "package": "com.tindahero.app",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "backgroundColor": "#F59E0B"
+      }
+    },
+    "plugins": [
+    ]
+  }
+}
