@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
-  StatusBar, Platform, ActivityIndicator, Alert,
+  StatusBar, Platform, ActivityIndicator, Alert, KeyboardAvoidingView,
 } from 'react-native';
 import { registerRootComponent } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,21 +13,34 @@ import InventoryScreen from './screens/InventoryScreen';
 import SalesScreen from './screens/SalesScreen';
 import SuppliersScreen from './screens/SuppliersScreen';
 import ReportsScreen from './screens/ReportsScreen';
+import { LinearGradient } from 'expo-linear-gradient';
+
+// ── Green palette ──────────────────────────────────────────────────────────────
+const G = {
+  g1:    '#0A4A2A',
+  g2:    '#166534',
+  g3:    '#16A34A',
+  g4:    '#22C55E',
+  g5:    '#4ADE80',
+  g6:    '#BBF7D0',
+  g7:    '#F0FDF4',
+  white: '#FFFFFF',
+  text:  '#052E16',
+  muted: '#166534',
+  gray:  '#6B7280',
+  sep:   '#E5E5EA',
+};
 
 const TABS = [
-  { id: 'dashboard',  label: 'Home',      icon: 'home-outline',         iconActive: 'home'              },
-  { id: 'inventory',  label: 'Inventory', icon: 'calendar-outline',     iconActive: 'calendar'          },
-  { id: 'sales',      label: 'Sales',     icon: 'trending-up-outline',  iconActive: 'trending-up'       },
-  { id: 'suppliers',  label: 'Suppliers', icon: 'car-outline',          iconActive: 'car'               },
-  { id: 'reports',    label: 'Reports',   icon: 'bar-chart-outline',    iconActive: 'bar-chart'         },
+  { id: 'dashboard',  label: 'Home',      icon: 'home-outline',        iconActive: 'home'        },
+  { id: 'inventory',  label: 'Inventory', icon: 'calendar-outline',    iconActive: 'calendar'    },
+  { id: 'sales',      label: 'Sales',     icon: 'trending-up-outline', iconActive: 'trending-up' },
+  { id: 'suppliers',  label: 'Suppliers', icon: 'car-outline',         iconActive: 'car'         },
+  { id: 'reports',    label: 'Reports',   icon: 'bar-chart-outline',   iconActive: 'bar-chart'   },
 ];
 
-function AppHeader({ activeTab, user, onLogout }) {
-  const labels = {
-    dashboard: 'Dashboard', inventory: 'Inventory',
-    sales: 'Sales', suppliers: 'Suppliers', reports: 'Reports',
-  };
-
+// ── Header ─────────────────────────────────────────────────────────────────────
+function AppHeader({ user, onLogout }) {
   const confirmLogout = () => {
     Alert.alert(
       'Sign Out',
@@ -41,30 +54,20 @@ function AppHeader({ activeTab, user, onLogout }) {
 
   return (
     <View style={h.bar}>
-      <View style={h.left}>
-        <View style={h.logoWrap}>
-          <Text style={h.logoEmoji}>🛍️</Text>
-        </View>
-        <View>
-          <Text style={h.appName}>TindaHero</Text>
-          <Text style={h.pageName}>{labels[activeTab]}</Text>
-        </View>
-      </View>
       <View style={h.right}>
-        <TouchableOpacity style={h.iconBtn}>
-          <Text style={h.iconEmoji}>🔔</Text>
-          <View style={h.notifDot} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={confirmLogout} style={h.avatar}>
-          <Text style={h.avatarText}>
-            {user?.displayName ? user.displayName[0].toUpperCase() : user?.email?.[0].toUpperCase() || '?'}
-          </Text>
+        <TouchableOpacity onPress={confirmLogout} activeOpacity={0.8}>
+          <LinearGradient colors={[G.g2, G.g3]} style={h.avatar}>
+            <Text style={h.avatarText}>
+              {user?.displayName ? user.displayName[0].toUpperCase() : user?.email?.[0].toUpperCase() || '?'}
+            </Text>
+          </LinearGradient>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
+// ── Tab bar ────────────────────────────────────────────────────────────────────
 function TabBar({ active, onSelect }) {
   return (
     <View style={tb.bar}>
@@ -73,7 +76,7 @@ function TabBar({ active, onSelect }) {
         return (
           <TouchableOpacity
             key={tab.id}
-            style={[tb.tab, isActive && tb.tabActive]}
+            style={tb.tab}
             onPress={() => onSelect(tab.id)}
             activeOpacity={0.7}>
             <View style={tb.tabInner}>
@@ -81,7 +84,7 @@ function TabBar({ active, onSelect }) {
               <Ionicons
                 name={isActive ? tab.iconActive : tab.icon}
                 size={24}
-                color={isActive ? COLORS.primary : COLORS.gray400}
+                color={isActive ? G.g3 : G.gray}
               />
               <Text style={[tb.label, isActive && tb.labelActive]}>{tab.label}</Text>
             </View>
@@ -92,18 +95,20 @@ function TabBar({ active, onSelect }) {
   );
 }
 
+// ── Loading screen ─────────────────────────────────────────────────────────────
 function LoadingScreen() {
   return (
-    <View style={a.loading}>
-      <View style={a.loadingLogo}>
+    <LinearGradient colors={[G.g1, G.g2, G.g3]} style={a.loading}>
+      <LinearGradient colors={[G.g3, G.g4]} style={a.loadingLogo}>
         <Text style={{ fontSize: 44 }}>🛍️</Text>
-      </View>
-      <ActivityIndicator color={COLORS.primary} size="large" style={{ marginTop: 24 }} />
+      </LinearGradient>
+      <ActivityIndicator color={G.g5} size="large" style={{ marginTop: 24 }} />
       <Text style={a.loadingText}>Loading your tindahan…</Text>
-    </View>
+    </LinearGradient>
   );
 }
 
+// ── Main app ───────────────────────────────────────────────────────────────────
 function MainApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const { user, logout } = useAuth();
@@ -118,16 +123,20 @@ function MainApp() {
 
   return (
     <SafeAreaView style={a.root}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.white} />
-      <AppHeader activeTab={activeTab} user={user} onLogout={logout} />
-      <View style={a.content}>
+      <StatusBar barStyle="dark-content" backgroundColor={G.white} />
+      <AppHeader user={user} onLogout={logout} />
+      <KeyboardAvoidingView
+        style={a.content}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={0}>
         {screens[activeTab]}
-      </View>
+      </KeyboardAvoidingView>
       <TabBar active={activeTab} onSelect={setActiveTab} />
     </SafeAreaView>
   );
 }
 
+// ── Root navigator ─────────────────────────────────────────────────────────────
 function RootNavigator() {
   const { user, loading } = useAuth();
   if (loading) return <LoadingScreen />;
@@ -143,82 +152,63 @@ function App() {
   );
 }
 
+// ── Styles ─────────────────────────────────────────────────────────────────────
 const a = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.white },
-  content: { flex: 1, backgroundColor: COLORS.gray50 },
+  root:    { flex: 1, backgroundColor: G.white },
+  content: { flex: 1},
+
   loading: {
-    flex: 1, backgroundColor: COLORS.white,
+    flex: 1,
     alignItems: 'center', justifyContent: 'center',
   },
   loadingLogo: {
     width: 90, height: 90, borderRadius: 24,
-    backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
-    shadowColor: COLORS.primary, shadowOffset: { width: 0, height: 8 },
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: G.g1,
+    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.35, shadowRadius: 16, elevation: 10,
   },
   loadingText: {
     marginTop: 12, fontSize: FONTS.sizes.sm,
-    color: COLORS.gray400, fontWeight: '500',
+    color: G.g5, fontWeight: '600',
   },
 });
 
 const h = StyleSheet.create({
   bar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end',
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md,
-    backgroundColor: COLORS.white, borderBottomWidth: 1, borderBottomColor: COLORS.gray100,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, elevation: 3,
+    backgroundColor: G.white,
+    shadowColor: G.g1,
+    shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, elevation: 3,
   },
-  left: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  logoWrap: {
-    width: 38, height: 38, borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
-  },
-  logoEmoji: { fontSize: 18 },
-  appName: { fontSize: FONTS.sizes.base, fontWeight: '800', color: COLORS.gray900, letterSpacing: -0.3 },
-  pageName: { fontSize: FONTS.sizes.xs, color: COLORS.gray400 },
   right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  iconBtn: { position: 'relative', padding: 2 },
-  iconEmoji: { fontSize: 20 },
-  notifDot: {
-    position: 'absolute', top: 0, right: 0,
-    width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.rose,
-    borderWidth: 1.5, borderColor: COLORS.white,
-  },
   avatar: {
     width: 34, height: 34, borderRadius: 17,
-    backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { fontSize: FONTS.sizes.sm, fontWeight: '800', color: COLORS.white },
+  avatarText: { fontSize: FONTS.sizes.sm, fontWeight: '800', color: G.white },
 });
 
 const tb = StyleSheet.create({
   bar: {
-    flexDirection: 'row', backgroundColor: COLORS.white,
-    borderTopWidth: 1, borderTopColor: COLORS.gray100,
+    flexDirection: 'row',
+    backgroundColor: G.white,
+    borderTopWidth: 1, borderTopColor: G.g6,
     paddingBottom: Platform.OS === 'ios' ? 16 : 8,
     paddingTop: 8, paddingHorizontal: 4,
-    shadowColor: '#000', shadowOffset: { width: 0, height: -1 },
-    shadowOpacity: 0.06, elevation: 8,
+    shadowColor: G.g1,
+    shadowOffset: { width: 0, height: -1 }, shadowOpacity: 0.06, elevation: 8,
   },
-  tab: { flex: 1, alignItems: 'center' },
-  tabActive: {},
+  tab:      { flex: 1, alignItems: 'center' },
   tabInner: { alignItems: 'center', position: 'relative', paddingTop: 4 },
   activeIndicator: {
-    position: 'absolute', top: -8, width: 24, height: 3,
-    backgroundColor: COLORS.primary, borderRadius: RADIUS.full,
+    position: 'absolute', top: -8,
+    width: 24, height: 3,
+    backgroundColor: G.g3, borderRadius: RADIUS.full,
   },
-  icon: {},
-  iconActive: {},
-  label: { fontSize: 9, fontWeight: '600', color: COLORS.gray400 },
-  labelActive: { color: COLORS.primary, fontWeight: '800' },
-  badge: {
-    position: 'absolute', top: -4, right: -10,
-    backgroundColor: COLORS.rose, borderRadius: RADIUS.full,
-    minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 3, borderWidth: 1.5, borderColor: COLORS.white,
-  },
-  badgeText: { fontSize: 8, fontWeight: '800', color: COLORS.white },
+  label:       { fontSize: 9, fontWeight: '600', color: G.gray, marginTop: 2 },
+  labelActive: { color: G.g3, fontWeight: '800' },
 });
 
 registerRootComponent(App);

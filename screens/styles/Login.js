@@ -1,23 +1,19 @@
 import { StyleSheet } from 'react-native';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../theme';
 
-// ── Gradient palette (use with expo-linear-gradient or react-native-linear-gradient)
-// Primary gradient:  ['#C0392B', '#E74C3C', '#E8621A', '#F39C12']
-// Warm overlay:      ['#FF6B35', '#F7931E']
-// Card tint:         ['#FFF8F5', '#FFF2EB']
-
+// ── Green palette (matches Dashboard) ─────────────────────────────────────────
 export const GRADIENT = {
-  hero:    ['#B5261E', '#D84315', '#E8621A'],   // deep crimson → ember orange
-  button:  ['#D84315', '#E8621A', '#F4A426'],   // button gradient
-  accent:  ['#FF8C42', '#FFB347'],              // soft accent / tab active
-  cardBg:  ['#FFF9F5', '#FFF3EC'],              // warm card background
+  hero:   ['#0A4A2A', '#63c522', '#16A34A'],   // deep → vivid green
+  button: ['#166534', '#16A34A', '#63c522'],   // button gradient
+  accent: ['#22C55E', '#4ADE80'],              // soft accent / tab active
+  cardBg: ['#F0FDF4', '#DCFCE7'],              // pale green card background
 };
 
 export const s = StyleSheet.create({
-  root:   { flex: 1, backgroundColor: '#FDF4EE' },
+  root:   { flex: 1, backgroundColor: '#F0FDF4' },
   scroll: { flexGrow: 1, paddingBottom: 48 },
 
-  // ── Background hero gradient container (wrap with LinearGradient)
+  // ── Background hero gradient container
   heroBg: {
     position: 'absolute',
     top: 0, left: 0, right: 0,
@@ -27,7 +23,7 @@ export const s = StyleSheet.create({
     overflow: 'hidden',
   },
 
-  // ── Decorative circles over the hero gradient
+  // ── Decorative circles
   topDecor: {
     position: 'absolute',
     top: 0, left: 0, right: 0,
@@ -53,7 +49,7 @@ export const s = StyleSheet.create({
     top: 120, right: 20,
     width: 80, height: 80,
     borderRadius: 40,
-    backgroundColor: 'rgba(255,200,100,0.15)',
+    backgroundColor: 'rgba(74,222,128,0.15)',  // green tint instead of yellow
   },
 
   // ── Logo area
@@ -71,7 +67,7 @@ export const s = StyleSheet.create({
     marginBottom: SPACING.md,
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.4)',
-    shadowColor: '#B5261E',
+    shadowColor: '#0A4A2A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.45,
     shadowRadius: 16,
@@ -98,7 +94,7 @@ export const s = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     marginHorizontal: SPACING.xl,
-    backgroundColor: 'rgb(255, 145, 0)',
+    backgroundColor: '#16A34A',
     borderRadius: RADIUS.lg,
     padding: 4,
     marginBottom: SPACING.lg,
@@ -113,13 +109,13 @@ export const s = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: '#FFFFFF',
-    shadowColor: '#B5261E',
+    shadowColor: '#0A4A2A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.20,
     elevation: 4,
   },
   tabText:       { fontSize: FONTS.sizes.sm, fontWeight: '700', color: '#FFFFFF' },
-  tabTextActive: { color: '#C0392B', fontWeight: '800' },
+  tabTextActive: { color: '#166534', fontWeight: '800' },
 
   // ── Card
   card: {
@@ -127,13 +123,13 @@ export const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: SPACING.xl,
-    shadowColor: '#8B1A1A',
+    shadowColor: '#0A4A2A',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.12,
     shadowRadius: 20,
     elevation: 8,
     borderWidth: 1,
-    borderColor: '#FDE8DF',
+    borderColor: '#DCFCE7',
   },
 
   // ── Form
@@ -146,26 +142,25 @@ export const s = StyleSheet.create({
   },
   formSub: {
     fontSize: FONTS.sizes.sm,
-    color: '#B06040',
+    color: '#166534',
     marginBottom: SPACING.sm,
     fontWeight: '500',
   },
 
-  // ── Primary button (wrap with LinearGradient for full gradient)
+  // ── Primary button
   primaryBtn: {
     borderRadius: RADIUS.lg,
     paddingVertical: SPACING.lg,
     alignItems: 'center',
     marginTop: SPACING.sm,
-    backgroundColor: '#D84315',         // fallback if no LinearGradient
-    shadowColor: '#C0392B',
+    backgroundColor: '#16A34A',         // fallback
+    shadowColor: '#0A4A2A',
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.40,
     shadowRadius: 10,
     elevation: 6,
     overflow: 'hidden',
   },
-  // Inner gradient layer (position absolute inside button, use LinearGradient)
   primaryBtnGradient: {
     ...StyleSheet.absoluteFillObject,
   },
@@ -183,12 +178,12 @@ export const s = StyleSheet.create({
   // ── Switch row
   switchRow:  { flexDirection: 'row', justifyContent: 'center', marginTop: SPACING.md },
   switchText: { fontSize: FONTS.sizes.sm, color: '#888' },
-  switchLink: { fontSize: FONTS.sizes.sm, fontWeight: '700', color: '#D84315' },
+  switchLink: { fontSize: FONTS.sizes.sm, fontWeight: '700', color: '#16A34A' },
 
   // ── Footer
   footer: {
     fontSize: FONTS.sizes.xs,
-    color: '#B06040',
+    color: '#166534',
     textAlign: 'center',
     marginTop: SPACING.xl,
     marginHorizontal: SPACING.xl,
@@ -202,24 +197,24 @@ export const f = StyleSheet.create({
   label: {
     fontSize: FONTS.sizes.sm,
     fontWeight: '700',
-    color: '#4A1A0A',
+    color: '#040705',
     marginBottom: 6,
     letterSpacing: 0.2,
   },
   input: {
     borderWidth: 1.5,
-    borderColor: '#F0D4C8',
+    borderColor: '#BBF7D0',
     borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
     fontSize: FONTS.sizes.base,
-    color: '#2D1008',
-    backgroundColor: '#FFF8F5',
+    color: '#052E16',
+    backgroundColor: '#F0FDF4',
   },
   inputFocused: {
-    borderColor: '#D84315',
+    borderColor: '#16A34A',
     backgroundColor: '#FFFFFF',
-    shadowColor: '#D84315',
+    shadowColor: '#16A34A',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.15,
     shadowRadius: 6,

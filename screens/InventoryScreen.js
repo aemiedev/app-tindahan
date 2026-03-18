@@ -13,9 +13,24 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebaseConfig';
 import { useAuth } from '../AuthContext';
-import { COLORS, SPACING } from '../theme';
+import { SPACING } from '../theme';
 import { Badge, MiniBar, PageTitle } from '../components/ui';
 import { s, sk, ms } from './styles/Inventory';
+
+// ── Green tokens (inline use) ──────────────────────────────────────────────────
+const G = {
+  g1:    '#0A4A2A',
+  g2:    '#166534',
+  g3:    '#16A34A',
+  g4:    '#22C55E',
+  g5:    '#4ADE80',
+  g6:    '#BBF7D0',
+  g7:    '#F0FDF4',
+  white: '#FFFFFF',
+  text:  '#052E16',
+  muted: '#166534',
+  red:   '#EF4444',
+};
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -42,20 +57,16 @@ const getStatus = (stock, low) => {
 const PRODUCTS_KEY = (uid) => `tindahero_products_${uid}`;
 const PENDING_KEY  = (uid) => `tindahero_pending_${uid}`;
 
-const saveLocal = async (uid, products) => {
+const saveLocal   = async (uid, products) => {
   try { await AsyncStorage.setItem(PRODUCTS_KEY(uid), JSON.stringify(products)); } catch {}
 };
-const loadLocal = async (uid) => {
-  try {
-    const d = await AsyncStorage.getItem(PRODUCTS_KEY(uid));
-    return d ? JSON.parse(d) : [];
-  } catch { return []; }
+const loadLocal   = async (uid) => {
+  try { const d = await AsyncStorage.getItem(PRODUCTS_KEY(uid)); return d ? JSON.parse(d) : []; }
+  catch { return []; }
 };
 const loadPending = async (uid) => {
-  try {
-    const d = await AsyncStorage.getItem(PENDING_KEY(uid));
-    return d ? JSON.parse(d) : [];
-  } catch { return []; }
+  try { const d = await AsyncStorage.getItem(PENDING_KEY(uid)); return d ? JSON.parse(d) : []; }
+  catch { return []; }
 };
 const savePending = async (uid, queue) => {
   try { await AsyncStorage.setItem(PENDING_KEY(uid), JSON.stringify(queue)); } catch {}
@@ -152,11 +163,11 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
 
             <View style={ms.header}>
               <View style={ms.headerLeft}>
-                <Ionicons name={editItem ? 'create-outline' : 'add-circle-outline'} size={20} color={COLORS.primary} />
+                <Ionicons name={editItem ? 'create-outline' : 'add-circle-outline'} size={20} color={G.g3} />
                 <Text style={ms.title}>{editItem ? 'Edit Product' : 'New Product'}</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={ms.closeBtn}>
-                <Ionicons name="close" size={16} color={COLORS.gray600} />
+                <Ionicons name="close" size={16} color={G.muted} />
               </TouchableOpacity>
             </View>
 
@@ -164,32 +175,32 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
               <View style={ms.field}>
                 <Text style={ms.label}>Product Name <Text style={ms.req}>*</Text></Text>
                 <TextInput style={ms.input} placeholder="e.g. Coca-Cola 1.5L"
-                  placeholderTextColor={COLORS.gray400} value={form.name}
+                   value={form.name}
                   onChangeText={v => set('name', v)} autoCapitalize="words" />
               </View>
               <View style={ms.field}>
                 <Text style={ms.label}>SKU Code</Text>
                 <TextInput style={ms.input} placeholder="e.g. BEV-001 (optional)"
-                  placeholderTextColor={COLORS.gray400} value={form.sku}
+                   value={form.sku}
                   onChangeText={v => set('sku', v)} autoCapitalize="characters" />
               </View>
               <View style={ms.field}>
                 <Text style={ms.label}>Supplier</Text>
                 <TextInput style={ms.input} placeholder="e.g. Coca-Cola PH (optional)"
-                  placeholderTextColor={COLORS.gray400} value={form.supplier}
+                   value={form.supplier}
                   onChangeText={v => set('supplier', v)} autoCapitalize="words" />
               </View>
               <View style={ms.row2}>
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>Selling Price (₱) <Text style={ms.req}>*</Text></Text>
                   <TextInput style={ms.input} placeholder="0.00"
-                    placeholderTextColor={COLORS.gray400} value={form.price}
+                     value={form.price}
                     onChangeText={v => set('price', v)} keyboardType="decimal-pad" />
                 </View>
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>Cost Price (₱)</Text>
                   <TextInput style={ms.input} placeholder="0.00"
-                    placeholderTextColor={COLORS.gray400} value={form.cost}
+                     value={form.cost}
                     onChangeText={v => set('cost', v)} keyboardType="decimal-pad" />
                 </View>
               </View>
@@ -197,13 +208,13 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>Stock Qty <Text style={ms.req}>*</Text></Text>
                   <TextInput style={ms.input} placeholder="0"
-                    placeholderTextColor={COLORS.gray400} value={form.stock}
+                     value={form.stock}
                     onChangeText={v => set('stock', v)} keyboardType="number-pad" />
                 </View>
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>Low Stock Alert</Text>
                   <TextInput style={ms.input} placeholder="5"
-                    placeholderTextColor={COLORS.gray400} value={form.low}
+                     value={form.low}
                     onChangeText={v => set('low', v)} keyboardType="number-pad" />
                 </View>
               </View>
@@ -230,7 +241,7 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
               </TouchableOpacity>
               <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
                 <View style={ms.saveBtnInner}>
-                  <Ionicons name={editItem ? 'checkmark-outline' : 'save-outline'} size={16} color={COLORS.white} />
+                  <Ionicons name={editItem ? 'checkmark-outline' : 'save-outline'} size={16} color={G.white} />
                   <Text style={ms.saveText}>{editItem ? 'Update' : 'Save Product'}</Text>
                 </View>
               </TouchableOpacity>
@@ -245,8 +256,10 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
 // ── Product Row ────────────────────────────────────────────────────────────────
 const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
   const low = item.low || 5;
-  const barColor = item.stock <= 0 ? COLORS.rose
-    : item.stock <= low ? COLORS.primary : COLORS.emerald;
+  // bar color: out = red, low = orange-ish amber, in stock = green
+  const barColor = item.stock <= 0 ? G.red
+    : item.stock <= low ? '#F59E0B' : G.g3;
+
   return (
     <View style={s.row}>
       <View style={s.rowEmoji}>
@@ -266,11 +279,11 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
         <View style={s.rowActions}>
           <TouchableOpacity onPress={() => onEdit(item)} style={s.actionBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Ionicons name="create-outline" size={18} color={COLORS.primary} />
+            <Ionicons name="create-outline" size={18} color={G.g3} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => onDelete(item)} style={s.actionBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Ionicons name="trash-outline" size={18} color={COLORS.rose} />
+            <Ionicons name="trash-outline" size={18} color={G.red} />
           </TouchableOpacity>
         </View>
       </View>
@@ -297,7 +310,6 @@ export default function InventoryScreen() {
 
   useEffect(() => { productsRef.current = products; }, [products]);
 
-  // ── Network listener ───────────────────────────────────────────────────────
   useEffect(() => {
     if (!user) return;
     const unsubscribe = NetInfo.addEventListener(async state => {
@@ -316,11 +328,7 @@ export default function InventoryScreen() {
     return () => unsubscribe();
   }, [user]);
 
-  // ── Initial load ───────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!user) return;
-    initLoad();
-  }, [user]);
+  useEffect(() => { if (!user) return; initLoad(); }, [user]);
 
   const initLoad = async () => {
     const local = await loadLocal(user.uid);
@@ -329,7 +337,6 @@ export default function InventoryScreen() {
     silentCloudSync();
   };
 
-  // ── Silent cloud sync ──────────────────────────────────────────────────────
   const silentCloudSync = async () => {
     if (isSyncingRef.current) return;
     isSyncingRef.current = true;
@@ -358,7 +365,6 @@ export default function InventoryScreen() {
     }
   };
 
-  // ── Flush pending queue ────────────────────────────────────────────────────
   const flushPendingQueue = async () => {
     const queue = await loadPending(user.uid);
     if (!queue.length) return;
@@ -368,18 +374,15 @@ export default function InventoryScreen() {
         if (op.type === 'add') {
           const ref = await withTimeout(
             addDoc(collection(db, 'users', user.uid, 'products'),
-              { ...op.data, createdAt: serverTimestamp() }), 5000
-          );
+              { ...op.data, createdAt: serverTimestamp() }), 5000);
           const local   = await loadLocal(user.uid);
           const updated = local.map(p => p.id === op.tempId ? { ...p, id: ref.id, pendingSync: false } : p);
-          setProducts(updated);
-          await saveLocal(user.uid, updated);
+          setProducts(updated); await saveLocal(user.uid, updated);
         } else if (op.type === 'update') {
           await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', op.id), { ...op.data }), 5000);
           const local   = await loadLocal(user.uid);
           const updated = local.map(p => p.id === op.id ? { ...p, pendingSync: false } : p);
-          setProducts(updated);
-          await saveLocal(user.uid, updated);
+          setProducts(updated); await saveLocal(user.uid, updated);
         } else if (op.type === 'delete') {
           if (!op.id.startsWith('temp_'))
             await withTimeout(deleteDoc(doc(db, 'users', user.uid, 'products', op.id)), 5000);
@@ -389,21 +392,17 @@ export default function InventoryScreen() {
     await savePending(user.uid, failed);
   };
 
-  // ── Fire-and-forget Firestore helpers ──────────────────────────────────────
   const tryFirestoreAdd = async (tempId, data) => {
     try {
       const ref = await withTimeout(
-        addDoc(collection(db, 'users', user.uid, 'products'), { ...data, createdAt: serverTimestamp() }), 5000
-      );
+        addDoc(collection(db, 'users', user.uid, 'products'), { ...data, createdAt: serverTimestamp() }), 5000);
       const local   = await loadLocal(user.uid);
       const updated = local.map(p => p.id === tempId ? { ...p, id: ref.id, pendingSync: false } : p);
-      setProducts(updated);
-      await saveLocal(user.uid, updated);
+      setProducts(updated); await saveLocal(user.uid, updated);
     } catch {
       const queue = await loadPending(user.uid);
       await savePending(user.uid, [...queue, { type: 'add', tempId, data }]);
-      isOnlineRef.current = false;
-      setIsOnline(false);
+      isOnlineRef.current = false; setIsOnline(false);
     }
   };
 
@@ -412,13 +411,11 @@ export default function InventoryScreen() {
       await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', id), { ...data }), 5000);
       const local   = await loadLocal(user.uid);
       const updated = local.map(p => p.id === id ? { ...p, pendingSync: false } : p);
-      setProducts(updated);
-      await saveLocal(user.uid, updated);
+      setProducts(updated); await saveLocal(user.uid, updated);
     } catch {
       const queue = await loadPending(user.uid);
       await savePending(user.uid, [...queue, { type: 'update', id, data }]);
-      isOnlineRef.current = false;
-      setIsOnline(false);
+      isOnlineRef.current = false; setIsOnline(false);
     }
   };
 
@@ -429,18 +426,15 @@ export default function InventoryScreen() {
     } catch {
       const queue = await loadPending(user.uid);
       await savePending(user.uid, [...queue, { type: 'delete', id }]);
-      isOnlineRef.current = false;
-      setIsOnline(false);
+      isOnlineRef.current = false; setIsOnline(false);
     }
   };
 
-  // ── CRUD handlers ──────────────────────────────────────────────────────────
   const handleAdd = useCallback((data) => {
     const tempId  = `temp_${Date.now()}`;
     const newItem = { id: tempId, ...data, createdAt: new Date().toISOString(), pendingSync: true };
     const updated = [newItem, ...productsRef.current];
-    setProducts(updated);
-    saveLocal(user.uid, updated);
+    setProducts(updated); saveLocal(user.uid, updated);
     tryFirestoreAdd(tempId, data);
   }, [user]);
 
@@ -448,10 +442,8 @@ export default function InventoryScreen() {
     const updated = productsRef.current.map(p =>
       p.id === editItem.id ? { ...p, ...data, updatedAt: new Date().toISOString(), pendingSync: true } : p
     );
-    setProducts(updated);
-    saveLocal(user.uid, updated);
-    setEditItem(null);
-    tryFirestoreUpdate(editItem.id, data);
+    setProducts(updated); saveLocal(user.uid, updated);
+    setEditItem(null); tryFirestoreUpdate(editItem.id, data);
   }, [editItem, user]);
 
   const handleDelete = useCallback((item) => {
@@ -461,17 +453,16 @@ export default function InventoryScreen() {
         text: 'Delete', style: 'destructive',
         onPress: () => {
           const updated = productsRef.current.filter(p => p.id !== item.id);
-          setProducts(updated);
-          saveLocal(user.uid, updated);
+          setProducts(updated); saveLocal(user.uid, updated);
           tryFirestoreDelete(item.id);
         },
       },
     ]);
   }, [user]);
 
-  const onRefresh   = useCallback(async () => { setRefreshing(true); await silentCloudSync(); setRefreshing(false); }, []);
-  const openEdit    = useCallback((item) => { setEditItem(item); setModal(true); }, []);
-  const closeModal  = useCallback(() => { setModal(false); setEditItem(null); }, []);
+  const onRefresh  = useCallback(async () => { setRefreshing(true); await silentCloudSync(); setRefreshing(false); }, []);
+  const openEdit   = useCallback((item) => { setEditItem(item); setModal(true); }, []);
+  const closeModal = useCallback(() => { setModal(false); setEditItem(null); }, []);
 
   const filtered = useMemo(() =>
     products.filter(p =>
@@ -487,15 +478,14 @@ export default function InventoryScreen() {
 
   const pendingCount = useMemo(() => products.filter(p => p.pendingSync).length, [products]);
 
-  // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <View style={s.root}>
+    <View>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.content}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
-            colors={[COLORS.primary]} tintColor={COLORS.primary} />
+            colors={[G.g3]} tintColor={G.g3} />
         }>
 
         <PageTitle title="Inventory" subtitle="Manage your tindahan's products" />
@@ -512,12 +502,12 @@ export default function InventoryScreen() {
           </View>
         ) : bgSyncing ? (
           <View style={s.syncBanner}>
-            <ActivityIndicator color={COLORS.primary} size="small" />
+            <ActivityIndicator color={G.g3} size="small" />
             <Text style={s.syncText}>Syncing to cloud…</Text>
           </View>
         ) : pendingCount === 0 ? (
           <View style={s.onlineBanner}>
-            <Ionicons name="cloud-done-outline" size={14} color={COLORS.emerald} />
+            <Ionicons name="cloud-done-outline" size={14} color={G.g3} />
             <Text style={s.onlineText}>All changes synced</Text>
           </View>
         ) : null}
@@ -525,9 +515,9 @@ export default function InventoryScreen() {
         {/* Summary pills */}
         <View style={s.pills}>
           {[
-            { label: 'In Stock',  count: counts.inStock,  bg: COLORS.emeraldLight, text: '#065F46' },
-            { label: 'Low Stock', count: counts.lowStock, bg: COLORS.primaryLight, text: '#92400E' },
-            { label: 'Out',       count: counts.outStock, bg: COLORS.roseLight,    text: '#9F1239' },
+            { label: 'In Stock',  count: counts.inStock,  bg: G.g7,      text: G.g2        },
+            { label: 'Low Stock', count: counts.lowStock, bg: '#FFFBEB',  text: '#92400E'   },
+            { label: 'Out',       count: counts.outStock, bg: '#FEF2F2',  text: '#991B1B'   },
           ].map(p => (
             <View key={p.label} style={[s.pill, { backgroundColor: p.bg }]}>
               <Text style={[s.pillCount, { color: p.text }]}>{p.count}</Text>
@@ -538,12 +528,12 @@ export default function InventoryScreen() {
 
         {/* Search */}
         <View style={s.searchBar}>
-          <Ionicons name="search-outline" size={16} color={COLORS.gray400} style={{ marginRight: SPACING.sm }} />
+          <Ionicons name="search-outline" size={16} style={{ marginRight: SPACING.sm }} />
           <TextInput style={s.searchInput} placeholder="Search products…"
-            placeholderTextColor={COLORS.gray400} value={search} onChangeText={setSearch} />
+             value={search} onChangeText={setSearch} />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close-circle" size={16} color={COLORS.gray400} />
+              <Ionicons name="close-circle" size={16} color={G.g5} />
             </TouchableOpacity>
           )}
         </View>
@@ -568,15 +558,16 @@ export default function InventoryScreen() {
                 {cat !== 'All' ? ` in ${cat}` : ''}
               </Text>
               <View style={s.listSubRow}>
-                <Ionicons name="arrow-down-outline" size={11} color={COLORS.gray400} />
+                <Ionicons name="arrow-down-outline" size={11} color={G.g5} />
                 <Text style={s.listSub}>Pull to sync</Text>
               </View>
             </View>
+
             {filtered.length === 0 ? (
               <View style={s.empty}>
                 <Ionicons
                   name={products.length === 0 ? 'cube-outline' : 'search-outline'}
-                  size={52} color={COLORS.gray300} style={{ marginBottom: SPACING.md }}
+                  size={52} color={G.g6} style={{ marginBottom: SPACING.md }}
                 />
                 <Text style={s.emptyTitle}>
                   {products.length === 0 ? 'No products yet' : 'No results found'}
@@ -607,7 +598,7 @@ export default function InventoryScreen() {
 
       {/* FAB */}
       <TouchableOpacity style={s.fab} onPress={() => setModal(true)} activeOpacity={0.85}>
-        <Ionicons name="add" size={30} color={COLORS.white} />
+        <Ionicons name="add" size={30} color={G.white} />
       </TouchableOpacity>
 
       <ProductFormModal
