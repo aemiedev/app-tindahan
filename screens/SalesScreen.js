@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   View, Text, ScrollView, TouchableOpacity,
   TextInput, Modal, Alert, ActivityIndicator, RefreshControl,
-  KeyboardAvoidingView, Platform, FlatList,
+  KeyboardAvoidingView, Platform, FlatList, Image,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
@@ -14,8 +14,11 @@ import { db } from '../firebaseConfig';
 import { useAuth } from '../AuthContext';
 import { SPACING } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { PageTitle } from '../components/ui';
-import { s, ms, G } from './styles/sales.js';
+import { s, ms } from './styles/sales.js';
+import { G, C, GR } from './styles/theme.js';
+// Note: G = color palette, C = dashboard color palette, GR = gradient presets (used in Dashboard only)
 
 // ── Storage helpers ────────────────────────────────────────────────────────────
 const SALES_KEY    = (uid) => `tindahero_sales_${uid}`;
@@ -37,7 +40,26 @@ const withTimeout = (promise, ms_ = 5000) =>
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const PAYMENT_METHODS = ['Cash', 'GCash', 'Maya', 'Credit'];
-const PAYMENT_ICONS   = { Cash: '💵', GCash: '📱', Maya: '💙', Credit: '📒' };
+
+const PAYMENT_ICONS = {
+  Cash:   'cash-outline',
+  GCash:  'phone-portrait-outline',
+  Maya:   'wallet-outline',
+  Credit: 'card-outline',
+};
+
+const CATEGORY_ICONS = {
+  'Beverages':    'cafe-outline',
+  'Snacks':       'fast-food-outline',
+  'Condiments':   'nutrition-outline',
+  'Personal Care':'sparkles-outline',
+  'Canned Goods': 'layers-outline',
+  'Rice & Grains':'leaf-outline',
+  'Others':       'cube-outline',
+};
+
+const getCategoryIcon = (item) =>
+  item?.categoryIcon || CATEGORY_ICONS[item?.category] || 'cube-outline';
 
 const formatDate = (iso) =>
   new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -47,6 +69,26 @@ const isToday = (iso) =>
   new Date(iso).toDateString() === new Date().toDateString();
 const isThisWeek = (iso) =>
   (new Date() - new Date(iso)) / (1000 * 60 * 60 * 24) <= 7;
+
+// ── Product Icon ───────────────────────────────────────────────────────────────
+function ProductIcon({ item, size = 20, color }) {
+  if (item?.supplierLogo) {
+    return (
+      <Image
+        source={{ uri: item.supplierLogo }}
+        style={{ width: size, height: size, borderRadius: 4 }}
+        resizeMode="contain"
+      />
+    );
+  }
+  return (
+    <Ionicons
+      name={getCategoryIcon(item)}
+      size={size}
+      color={color || G.g3}
+    />
+  );
+}
 
 // ── Record Sale Modal ──────────────────────────────────────────────────────────
 function RecordSaleModal({ visible, onClose, onSave, products }) {
@@ -65,7 +107,7 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
     }
   }, [visible]);
 
-  const filtered = useMemo(() =>
+  const filteredProducts = useMemo(() =>
     products.filter(p =>
       p.stock > 0 && p.name.toLowerCase().includes(search.toLowerCase())
     ), [products, search]);
@@ -85,10 +127,11 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
     }
     onClose();
     onSave({
-      productId:   selected.id,
-      productName: selected.name,
-      category:    selected.category,
-      emoji:       selected.emoji || '📦',
+      productId:    selected.id,
+      productName:  selected.name,
+      category:     selected.category,
+      categoryIcon: selected.categoryIcon || getCategoryIcon(selected),
+      supplierLogo: selected.supplierLogo || null,
       qty: q, price: selected.price, cost: selected.cost || 0,
       total, profit, payment, note: note.trim(),
     });
@@ -108,7 +151,7 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
               <View style={ms.headerLeft}>
                 {step === 2 && (
                   <TouchableOpacity onPress={() => setStep(1)} style={ms.backBtn}>
-                    <Text style={ms.backText}>←</Text>
+                    <Ionicons name="arrow-back-outline" size={18} color={G.g3} />
                   </TouchableOpacity>
                 )}
                 <Ionicons
@@ -119,7 +162,7 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                 </Text>
               </View>
               <TouchableOpacity onPress={onClose} style={ms.closeBtn}>
-                <Text style={ms.closeX}>✕</Text>
+                <Ionicons name="close" size={18} color={G.muted} />
               </TouchableOpacity>
             </View>
 
@@ -127,18 +170,18 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
             {step === 1 && (
               <View style={{ flex: 1 }}>
                 <View style={ms.searchWrap}>
-                  <Text style={ms.searchIcon}>🔍</Text>
+                  <Ionicons name="search-outline" size={16} style={{ marginRight: SPACING.sm }} />
                   <TextInput
                     style={ms.searchInput}
                     placeholder="Search products with stock…"
-                    placeholderTextColor={G.g5}
                     value={search}
                     onChangeText={setSearch}
                   />
                 </View>
-                {filtered.length === 0 ? (
+
+                {filteredProducts.length === 0 ? (
                   <View style={ms.emptyWrap}>
-                    <Text style={ms.emptyEmoji}>📦</Text>
+                    <Ionicons name="cube-outline" size={48} color={G.g6} />
                     <Text style={ms.emptyText}>
                       {products.filter(p => p.stock > 0).length === 0
                         ? 'No products in stock'
@@ -147,7 +190,7 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   </View>
                 ) : (
                   <FlatList
-                    data={filtered}
+                    data={filteredProducts}
                     keyExtractor={i => i.id}
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={{ paddingBottom: 20 }}
@@ -157,13 +200,15 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                         onPress={() => selectProduct(item)}
                         activeOpacity={0.7}>
                         <View style={ms.productEmoji}>
-                          <Text style={{ fontSize: 20 }}>{item.emoji || '📦'}</Text>
+                          <ProductIcon item={item} size={20} />
                         </View>
                         <View style={ms.productInfo}>
                           <Text style={ms.productName} numberOfLines={1}>{item.name}</Text>
-                          <Text style={ms.productMeta}>{item.category} · {item.stock} in stock</Text>
+                          <Text style={ms.productMeta}>
+                            {`${item.category} · ${item.stock} in stock`}
+                          </Text>
                         </View>
-                        <Text style={ms.productPrice}>₱{item.price}</Text>
+                        <Text style={ms.productPrice}>{`₱${item.price}`}</Text>
                       </TouchableOpacity>
                     )}
                     ItemSeparatorComponent={() => <View style={ms.sep} />}
@@ -174,14 +219,26 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
 
             {/* Step 2 — qty, payment, confirm */}
             {step === 2 && selected && (
-              <ScrollView style={ms.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                <View style={ms.selectedCard}>
-                  <Text style={{ fontSize: 28 }}>{selected.emoji || '📦'}</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={ms.selectedName}>{selected.name}</Text>
-                    <Text style={ms.selectedMeta}>₱{selected.price} per unit · {selected.stock} in stock</Text>
+              <ScrollView
+                style={ms.body}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}>
+
+                <LinearGradient
+                  colors={[C.g2, C.g3]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={ms.selectedCard}>
+                  <View style={ms.selectedIconWrap}>
+                    <ProductIcon item={selected} size={26} color={C.g5} />
                   </View>
-                </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[ms.selectedName, { color: C.white }]}>{selected.name}</Text>
+                    <Text style={[ms.selectedMeta, { color: C.g5 }]}>
+                      {`₱${selected.price} per unit · ${selected.stock} in stock`}
+                    </Text>
+                  </View>
+                </LinearGradient>
 
                 <View style={ms.field}>
                   <Text style={ms.label}>Quantity</Text>
@@ -201,7 +258,7 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                     <TouchableOpacity
                       style={ms.qtyBtn}
                       onPress={() => setQty(q => String(Math.min(selected.stock, (parseInt(q) || 0) + 1)))}>
-                      <Ionicons name="add" size={20} color={G.white} />
+                      <Ionicons name="add" size={22} color={G.white} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -209,11 +266,11 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                 <View style={ms.totalCard}>
                   <View style={ms.totalRow}>
                     <Text style={ms.totalLabel}>Total</Text>
-                    <Text style={ms.totalValue}>₱{total.toFixed(2)}</Text>
+                    <Text style={ms.totalValue}>{`₱${total.toFixed(2)}`}</Text>
                   </View>
                   <View style={ms.totalRow}>
                     <Text style={ms.totalLabel}>Profit</Text>
-                    <Text style={ms.profitValue}>₱{profit.toFixed(2)}</Text>
+                    <Text style={ms.profitValue}>{`₱${profit.toFixed(2)}`}</Text>
                   </View>
                 </View>
 
@@ -225,7 +282,10 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                         key={m}
                         onPress={() => setPayment(m)}
                         style={[ms.payChip, payment === m && ms.payChipActive]}>
-                        <Text style={ms.payIcon}>{PAYMENT_ICONS[m]}</Text>
+                        <Ionicons
+                          name={PAYMENT_ICONS[m]}
+                          size={15}
+                          color={payment === m ? G.white : G.muted} />
                         <Text style={[ms.payText, payment === m && ms.payTextActive]}>{m}</Text>
                       </TouchableOpacity>
                     ))}
@@ -253,7 +313,8 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   <Text style={ms.cancelText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
-                  <Text style={ms.saveText}>Confirm Sale · ₱{total.toFixed(2)}</Text>
+                  <Ionicons name="checkmark-circle-outline" size={16} color={G.white} />
+                  <Text style={ms.saveText}>{`Confirm Sale · ₱${total.toFixed(2)}`}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -264,45 +325,51 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
   );
 }
 
-// ── Sale row ──────────────────────────────────────────────────────────────────
+// ── Sale row ───────────────────────────────────────────────────────────────────
 const SaleRow = React.memo(({ item }) => (
   <View style={s.saleRow}>
     <View style={s.saleEmoji}>
-      <Text style={{ fontSize: 20 }}>{item.emoji || '🛒'}</Text>
+      <ProductIcon item={item} size={20} />
     </View>
     <View style={s.saleMain}>
       <Text style={s.saleName} numberOfLines={1}>{item.productName}</Text>
-      <Text style={s.saleMeta}>
-        {item.qty} × ₱{item.price} · {PAYMENT_ICONS[item.payment]} {item.payment}
-      </Text>
-      {item.note ? <Text style={s.saleNote}>"{item.note}"</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Text style={s.saleMeta}>{`${item.qty} × ₱${item.price} · `}</Text>
+        <Ionicons name={PAYMENT_ICONS[item.payment] || 'cash-outline'} size={12} color={G.muted} />
+        <Text style={s.saleMeta}>{item.payment}</Text>
+      </View>
+      {item.note ? <Text style={s.saleNote}>{`"${item.note}"`}</Text> : null}
     </View>
     <View style={s.saleRight}>
-      <Text style={s.saleTotal}>₱{item.total?.toFixed(2)}</Text>
+      <Text style={s.saleTotal}>{`₱${item.total?.toFixed(2)}`}</Text>
       <Text style={s.saleTime}>{formatTime(item.createdAt)}</Text>
-      {item.pendingSync && <Text style={s.salePending}>⏳</Text>}
+      {item.pendingSync && (
+        <Ionicons name="time-outline" size={11} color="#92400E" />
+      )}
     </View>
   </View>
 ));
 
-// ── Summary card ──────────────────────────────────────────────────────────────
+// ── Summary card ───────────────────────────────────────────────────────────────
 function SummaryCard({ sales }) {
   const todaySales  = sales.filter(s => isToday(s.createdAt));
   const todayTotal  = todaySales.reduce((sum, s) => sum + (s.total  || 0), 0);
   const todayProfit = todaySales.reduce((sum, s) => sum + (s.profit || 0), 0);
-  const weekTotal   = sales.filter(s => isThisWeek(s.createdAt))
-                           .reduce((sum, s) => sum + (s.total || 0), 0);
+  const weekTotal   = sales
+    .filter(s => isThisWeek(s.createdAt))
+    .reduce((sum, s) => sum + (s.total || 0), 0);
+
   return (
     <View style={s.summaryCard}>
       <Text style={s.summaryTitle}>Today's Summary</Text>
       <View style={s.summaryRow}>
         <View style={s.summaryItem}>
-          <Text style={s.summaryValue}>₱{todayTotal.toFixed(2)}</Text>
+          <Text style={s.summaryValue}>{`₱${todayTotal.toFixed(2)}`}</Text>
           <Text style={s.summaryLabel}>Revenue</Text>
         </View>
         <View style={s.summaryDivider} />
         <View style={s.summaryItem}>
-          <Text style={[s.summaryValue, { color: G.g5 }]}>₱{todayProfit.toFixed(2)}</Text>
+          <Text style={[s.summaryValue, { color: G.g5 }]}>{`₱${todayProfit.toFixed(2)}`}</Text>
           <Text style={s.summaryLabel}>Profit</Text>
         </View>
         <View style={s.summaryDivider} />
@@ -313,13 +380,13 @@ function SummaryCard({ sales }) {
       </View>
       <View style={s.weekRow}>
         <Text style={s.weekLabel}>This week's revenue</Text>
-        <Text style={s.weekValue}>₱{weekTotal.toFixed(2)}</Text>
+        <Text style={s.weekValue}>{`₱${weekTotal.toFixed(2)}`}</Text>
       </View>
     </View>
   );
 }
 
-// ── Main screen ───────────────────────────────────────────────────────────────
+// ── Main screen ────────────────────────────────────────────────────────────────
 export default function SalesScreen() {
   const { user } = useAuth();
   const [sales, setSales]           = useState([]);
@@ -432,7 +499,10 @@ export default function SalesScreen() {
 
     const updatedProducts = products.map(p =>
       p.id === data.productId
-        ? { ...p, stock: newStock, status: newStock <= 0 ? 'Out of Stock' : newStock <= (p.low || 5) ? 'Low Stock' : 'In Stock' }
+        ? {
+            ...p, stock: newStock,
+            status: newStock <= 0 ? 'Out of Stock' : newStock <= (p.low || 5) ? 'Low Stock' : 'In Stock',
+          }
         : p
     );
     setProducts(updatedProducts);
@@ -509,8 +579,10 @@ export default function SalesScreen() {
         {/* Banners */}
         {!isOnline ? (
           <View style={s.offlineBanner}>
+            <Ionicons name="cloud-offline-outline" size={14} color="#92400E" />
             <Text style={s.offlineText}>
-              📵  Offline · {pendingCount > 0
+              {'Offline · '}
+              {pendingCount > 0
                 ? `${pendingCount} sale${pendingCount > 1 ? 's' : ''} will sync when online`
                 : 'Changes saved to device'}
             </Text>
@@ -522,7 +594,8 @@ export default function SalesScreen() {
           </View>
         ) : (
           <View style={s.syncRow}>
-            <Text style={s.onlineText}>☁️  All synced</Text>
+            <Ionicons name="cloud-done-outline" size={14} color={G.g3} />
+            <Text style={s.onlineText}>All synced</Text>
           </View>
         )}
 
@@ -531,7 +604,9 @@ export default function SalesScreen() {
         {/* Filter tabs */}
         <View style={s.filterTabs}>
           {['Today', 'Week', 'All'].map(f => (
-            <TouchableOpacity key={f} onPress={() => setFilter(f)}
+            <TouchableOpacity
+              key={f}
+              onPress={() => setFilter(f)}
               style={[s.filterTab, filter === f && s.filterTabActive]}>
               <Text style={[s.filterText, filter === f && s.filterTextActive]}>{f}</Text>
             </TouchableOpacity>
@@ -542,20 +617,24 @@ export default function SalesScreen() {
         <View style={s.listCard}>
           <View style={s.listHeader}>
             <Text style={s.listTitle}>
-              {filtered.length} transaction{filtered.length !== 1 ? 's' : ''}
+              {`${filtered.length} transaction${filtered.length !== 1 ? 's' : ''}`}
             </Text>
             <Text style={s.listRevenue}>
-              ₱{filtered.reduce((sum, s) => sum + (s.total || 0), 0).toFixed(2)}
+              {`₱${filtered.reduce((sum, s) => sum + (s.total || 0), 0).toFixed(2)}`}
             </Text>
           </View>
 
           {filtered.length === 0 ? (
             <View style={s.empty}>
-              <Text style={s.emptyEmoji}>🛒</Text>
+              <Ionicons name="cart-outline" size={48} color={G.g6} />
               <Text style={s.emptyTitle}>
-                No sales {filter === 'Today' ? 'today' : filter === 'Week' ? 'this week' : 'yet'}
+                {filter === 'Today'
+                  ? 'No sales today'
+                  : filter === 'Week'
+                  ? 'No sales this week'
+                  : 'No sales yet'}
               </Text>
-              <Text style={s.emptyText}>Tap ＋ to record your first sale!</Text>
+              <Text style={s.emptyText}>Tap + to record your first sale!</Text>
             </View>
           ) : filter === 'All' && grouped ? (
             grouped.map(([date, items]) => (
@@ -563,7 +642,7 @@ export default function SalesScreen() {
                 <View style={s.dateHeader}>
                   <Text style={s.dateText}>{date}</Text>
                   <Text style={s.dateSub}>
-                    ₱{items.reduce((sum, i) => sum + (i.total || 0), 0).toFixed(2)}
+                    {`₱${items.reduce((sum, i) => sum + (i.total || 0), 0).toFixed(2)}`}
                   </Text>
                 </View>
                 {items.map((item, i) => (
@@ -587,7 +666,7 @@ export default function SalesScreen() {
 
       {/* FAB */}
       <TouchableOpacity style={s.fab} onPress={() => setModal(true)} activeOpacity={0.85}>
-        <Text style={s.fabIcon}>+</Text>
+        <Ionicons name="add" size={30} color={G.white} />
       </TouchableOpacity>
 
       <RecordSaleModal

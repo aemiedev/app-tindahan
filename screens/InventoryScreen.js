@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   View, Text, ScrollView, TouchableOpacity,
   TextInput, Modal, Alert, ActivityIndicator, RefreshControl,
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform, Image,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
@@ -16,20 +16,67 @@ import { useAuth } from '../AuthContext';
 import { SPACING } from '../theme';
 import { Badge, MiniBar, PageTitle } from '../components/ui';
 import { s, sk, ms } from './styles/Inventory';
+import { G } from './styles/theme.js';
 
-// ── Green tokens (inline use) ──────────────────────────────────────────────────
-const G = {
-  g1:    '#0A4A2A',
-  g2:    '#166534',
-  g3:    '#16A34A',
-  g4:    '#22C55E',
-  g5:    '#4ADE80',
-  g6:    '#BBF7D0',
-  g7:    '#F0FDF4',
-  white: '#FFFFFF',
-  text:  '#052E16',
-  muted: '#166534',
-  red:   '#EF4444',
+
+// ── Autocomplete styles ────────────────────────────────────────────────────────
+const ac = {
+  inputIcon: {
+    position: 'absolute',
+    right: 10,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  dropdown: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    zIndex: 999,
+    overflow: 'hidden',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.10,
+    shadowRadius: 8,
+  },
+  dropRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  logoWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginRight: 10,
+  },
+  logo: {
+    width: 26,
+    height: 26,
+  },
+  dropName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  dropMeta: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 1,
+  },
+  sep: {
+    height: 1,
+    backgroundColor: '#F3F4F6',
+    marginHorizontal: 12,
+  },
 };
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -37,14 +84,16 @@ const CATEGORIES = [
   'All', 'Beverages', 'Snacks', 'Condiments',
   'Personal Care', 'Canned Goods', 'Rice & Grains', 'Others',
 ];
-const CATEGORY_EMOJIS = {
-  'Beverages':    '🥤',
-  'Snacks':       '🍪',
-  'Condiments':   '🫙',
-  'Personal Care':'🧴',
-  'Canned Goods': '🥫',
-  'Rice & Grains':'🍚',
-  'Others':       '📦',
+
+// Ionicons name for each category (used in chips + product rows)
+const CATEGORY_ICONS = {
+  'Beverages':    'cafe-outline',
+  'Snacks':       'fast-food-outline',
+  'Condiments':   'nutrition-outline',
+  'Personal Care':'sparkles-outline',
+  'Canned Goods': 'layers-outline',
+  'Rice & Grains':'leaf-outline',
+  'Others':       'cube-outline',
 };
 
 const getStatus = (stock, low) => {
@@ -57,10 +106,10 @@ const getStatus = (stock, low) => {
 const PRODUCTS_KEY = (uid) => `tindahero_products_${uid}`;
 const PENDING_KEY  = (uid) => `tindahero_pending_${uid}`;
 
-const saveLocal   = async (uid, products) => {
+const saveLocal = async (uid, products) => {
   try { await AsyncStorage.setItem(PRODUCTS_KEY(uid), JSON.stringify(products)); } catch {}
 };
-const loadLocal   = async (uid) => {
+const loadLocal = async (uid) => {
   try { const d = await AsyncStorage.getItem(PRODUCTS_KEY(uid)); return d ? JSON.parse(d) : []; }
   catch { return []; }
 };
@@ -97,7 +146,7 @@ const SkeletonRow = () => (
 const SkeletonList = () => (
   <View style={s.listCard}>
     <View style={s.listHeader}><View style={sk.headerLine} /></View>
-    {[1,2,3,4].map(i => (
+    {[1, 2, 3, 4].map(i => (
       <View key={i}>
         <SkeletonRow />
         {i < 4 && <View style={s.sep} />}
@@ -106,17 +155,146 @@ const SkeletonList = () => (
   </View>
 );
 
+// ── Supplier Autocomplete ──────────────────────────────────────────────────────
+// Clearbit free API — no key needed. Skips fetch when offline.
+
+function useCompanySuggest(queryText, isOnline) {
+  const [suggestions, setSuggestions] = useState([]);
+  const [loading, setLoading]         = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+
+    const trimmed = queryText.trim();
+    if (trimmed.length < 2 || !isOnline) {
+      setSuggestions([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    timerRef.current = setTimeout(async () => {
+      try {
+        const url = `https://autocomplete.clearbit.com/v1/companies/suggest?query=${encodeURIComponent(trimmed)}`;
+        const res  = await fetch(url);
+        const json = await res.json();
+        setSuggestions(Array.isArray(json) ? json.slice(0, 5) : []);
+      } catch {
+        setSuggestions([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timerRef.current);
+  }, [queryText, isOnline]);
+
+  const clear = useCallback(() => setSuggestions([]), []);
+  return { suggestions, loading, clear };
+}
+
+function SupplierAutocomplete({ value, onChange, onSelect, isOnline }) {
+  const [showDropdown, setShowDropdown] = useState(false);
+  const { suggestions, loading, clear } = useCompanySuggest(value, isOnline);
+
+  const handleTextChange = (text) => {
+    onChange(text);
+    setShowDropdown(true);
+  };
+
+  const handleSelect = (company) => {
+    onChange(company.name);
+    onSelect?.(company);
+    setShowDropdown(false);
+    clear();
+  };
+
+  const handleBlur = () => {
+    setTimeout(() => setShowDropdown(false), 150);
+  };
+
+  const showList = showDropdown && (loading || suggestions.length > 0);
+
+  return (
+    <View style={ms.field}>
+      <Text style={ms.label}>Supplier</Text>
+
+      <View style={{ position: 'relative' }}>
+        <TextInput
+          style={[ms.input, { paddingRight: 36 }]}
+          placeholder="e.g. Coca-Cola PH (optional)"
+          value={value}
+          onChangeText={handleTextChange}
+          onFocus={() => setShowDropdown(true)}
+          onBlur={handleBlur}
+          autoCapitalize="words"
+        />
+        <View style={ac.inputIcon}>
+          {loading ? (
+            <ActivityIndicator size="small" color={G.muted} />
+          ) : value.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => { onChange(''); clear(); }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Ionicons name="close-circle" size={16} color={G.muted} />
+            </TouchableOpacity>
+          ) : (
+            <Ionicons name="business-outline" size={16} color={G.muted} />
+          )}
+        </View>
+      </View>
+
+      {showList && (
+        <View style={ac.dropdown}>
+          {loading && suggestions.length === 0 ? (
+            <View style={ac.dropRow}>
+              <ActivityIndicator size="small" color={G.muted} />
+              <Text style={ac.dropMeta}>Searching companies…</Text>
+            </View>
+          ) : (
+            suggestions.map((item, index) => (
+              <View key={item.domain}>
+                <TouchableOpacity
+                  style={ac.dropRow}
+                  onPress={() => handleSelect(item)}
+                  activeOpacity={0.7}>
+                  <View style={ac.logoWrap}>
+                    <Image
+                      source={{ uri: item.logo }}
+                      style={ac.logo}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={ac.dropName} numberOfLines={1}>{item.name}</Text>
+                    <Text style={ac.dropMeta} numberOfLines={1}>{item.domain}</Text>
+                  </View>
+                  <Ionicons name="arrow-forward-outline" size={13} color={G.muted} />
+                </TouchableOpacity>
+                {index < suggestions.length - 1 && <View style={ac.sep} />}
+              </View>
+            ))
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
 // ── Product Form Modal ─────────────────────────────────────────────────────────
 const EMPTY_FORM = {
   name: '', sku: '', price: '', cost: '',
   stock: '', low: '', category: 'Beverages', supplier: '',
 };
 
-function ProductFormModal({ visible, onClose, onSave, editItem }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
+  const [form, setForm]                       = useState(EMPTY_FORM);
+  const [selectedCompany, setSelectedCompany] = useState(null);
 
   useEffect(() => {
     if (visible) {
+      setSelectedCompany(null);
       setForm(editItem ? {
         name:     editItem.name      || '',
         sku:      editItem.sku       || '',
@@ -147,23 +325,31 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
 
     onClose();
     onSave({
-      name: form.name.trim(), sku: form.sku.trim().toUpperCase(),
-      price, cost, stock, low, category: form.category,
-      supplier: form.supplier.trim(), status: getStatus(stock, low),
-      emoji: CATEGORY_EMOJIS[form.category] || '📦',
+      name:         form.name.trim(),
+      sku:          form.sku.trim().toUpperCase(),
+      price, cost, stock, low,
+      category:     form.category,
+      categoryIcon: CATEGORY_ICONS[form.category] || 'cube-outline',
+      supplier:     form.supplier.trim(),
+      supplierLogo: selectedCompany?.logo || editItem?.supplierLogo || null,
+      status:       getStatus(stock, low),
     });
   };
 
   return (
     <Modal visible={visible} animationType="slide" transparent statusBarTranslucent>
-      <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={{ flex: 1, justifyContent: 'flex-end' }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={ms.overlay}>
           <View style={ms.sheet}>
             <View style={ms.handle} />
 
             <View style={ms.header}>
               <View style={ms.headerLeft}>
-                <Ionicons name={editItem ? 'create-outline' : 'add-circle-outline'} size={20} color={G.g3} />
+                <Ionicons
+                  name={editItem ? 'create-outline' : 'add-circle-outline'}
+                  size={20} color={G.g3} />
                 <Text style={ms.title}>{editItem ? 'Edit Product' : 'New Product'}</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={ms.closeBtn}>
@@ -171,67 +357,112 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={ms.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              style={ms.body}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled={true}>
+
               <View style={ms.field}>
-                <Text style={ms.label}>Product Name <Text style={ms.req}>*</Text></Text>
-                <TextInput style={ms.input} placeholder="e.g. Coca-Cola 1.5L"
-                   value={form.name}
-                  onChangeText={v => set('name', v)} autoCapitalize="words" />
+                <Text style={ms.label}>
+                  {'Product Name '}
+                  <Text style={ms.req}>*</Text>
+                </Text>
+                <TextInput
+                  style={ms.input}
+                  placeholder="e.g. Coca-Cola 1.5L"
+                  value={form.name}
+                  onChangeText={v => set('name', v)}
+                  autoCapitalize="words" />
               </View>
+
               <View style={ms.field}>
                 <Text style={ms.label}>SKU Code</Text>
-                <TextInput style={ms.input} placeholder="e.g. BEV-001 (optional)"
-                   value={form.sku}
-                  onChangeText={v => set('sku', v)} autoCapitalize="characters" />
+                <TextInput
+                  style={ms.input}
+                  placeholder="e.g. BEV-001 (optional)"
+                  value={form.sku}
+                  onChangeText={v => set('sku', v)}
+                  autoCapitalize="characters" />
               </View>
-              <View style={ms.field}>
-                <Text style={ms.label}>Supplier</Text>
-                <TextInput style={ms.input} placeholder="e.g. Coca-Cola PH (optional)"
-                   value={form.supplier}
-                  onChangeText={v => set('supplier', v)} autoCapitalize="words" />
-              </View>
+
+              <SupplierAutocomplete
+                value={form.supplier}
+                onChange={v => set('supplier', v)}
+                onSelect={(company) => setSelectedCompany(company)}
+                isOnline={isOnline}
+              />
+
               <View style={ms.row2}>
                 <View style={[ms.field, { flex: 1 }]}>
-                  <Text style={ms.label}>Selling Price (₱) <Text style={ms.req}>*</Text></Text>
-                  <TextInput style={ms.input} placeholder="0.00"
-                     value={form.price}
-                    onChangeText={v => set('price', v)} keyboardType="decimal-pad" />
+                  <Text style={ms.label}>
+                    {'Selling Price (₱) '}
+                    <Text style={ms.req}>*</Text>
+                  </Text>
+                  <TextInput
+                    style={ms.input}
+                    placeholder="0.00"
+                    value={form.price}
+                    onChangeText={v => set('price', v)}
+                    keyboardType="decimal-pad" />
                 </View>
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>Cost Price (₱)</Text>
-                  <TextInput style={ms.input} placeholder="0.00"
-                     value={form.cost}
-                    onChangeText={v => set('cost', v)} keyboardType="decimal-pad" />
+                  <TextInput
+                    style={ms.input}
+                    placeholder="0.00"
+                    value={form.cost}
+                    onChangeText={v => set('cost', v)}
+                    keyboardType="decimal-pad" />
                 </View>
               </View>
+
               <View style={ms.row2}>
                 <View style={[ms.field, { flex: 1 }]}>
-                  <Text style={ms.label}>Stock Qty <Text style={ms.req}>*</Text></Text>
-                  <TextInput style={ms.input} placeholder="0"
-                     value={form.stock}
-                    onChangeText={v => set('stock', v)} keyboardType="number-pad" />
+                  <Text style={ms.label}>
+                    {'Stock Qty '}
+                    <Text style={ms.req}>*</Text>
+                  </Text>
+                  <TextInput
+                    style={ms.input}
+                    placeholder="0"
+                    value={form.stock}
+                    onChangeText={v => set('stock', v)}
+                    keyboardType="number-pad" />
                 </View>
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>Low Stock Alert</Text>
-                  <TextInput style={ms.input} placeholder="5"
-                     value={form.low}
-                    onChangeText={v => set('low', v)} keyboardType="number-pad" />
+                  <TextInput
+                    style={ms.input}
+                    placeholder="5"
+                    value={form.low}
+                    onChangeText={v => set('low', v)}
+                    keyboardType="number-pad" />
                 </View>
               </View>
+
               <View style={ms.field}>
                 <Text style={ms.label}>Category</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={ms.catRow}>
                     {CATEGORIES.filter(c => c !== 'All').map(c => (
-                      <TouchableOpacity key={c} onPress={() => set('category', c)}
+                      <TouchableOpacity
+                        key={c}
+                        onPress={() => set('category', c)}
                         style={[ms.catChip, form.category === c && ms.catChipActive]}>
-                        <Text style={ms.catEmoji}>{CATEGORY_EMOJIS[c]}</Text>
-                        <Text style={[ms.catChipText, form.category === c && ms.catChipTextActive]}>{c}</Text>
+                        <Ionicons
+                          name={CATEGORY_ICONS[c]}
+                          size={15}
+                          color={form.category === c ? G.g3 : G.muted} />
+                        <Text style={[ms.catChipText, form.category === c && ms.catChipTextActive]}>
+                          {c}
+                        </Text>
                       </TouchableOpacity>
                     ))}
                   </View>
                 </ScrollView>
               </View>
+
               <View style={{ height: 24 }} />
             </ScrollView>
 
@@ -241,7 +472,9 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
               </TouchableOpacity>
               <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
                 <View style={ms.saveBtnInner}>
-                  <Ionicons name={editItem ? 'checkmark-outline' : 'save-outline'} size={16} color={G.white} />
+                  <Ionicons
+                    name={editItem ? 'checkmark-outline' : 'save-outline'}
+                    size={16} color={G.white} />
                   <Text style={ms.saveText}>{editItem ? 'Update' : 'Save Product'}</Text>
                 </View>
               </TouchableOpacity>
@@ -256,14 +489,24 @@ function ProductFormModal({ visible, onClose, onSave, editItem }) {
 // ── Product Row ────────────────────────────────────────────────────────────────
 const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
   const low = item.low || 5;
-  // bar color: out = red, low = orange-ish amber, in stock = green
   const barColor = item.stock <= 0 ? G.red
     : item.stock <= low ? '#F59E0B' : G.g3;
 
   return (
     <View style={s.row}>
       <View style={s.rowEmoji}>
-        <Text style={{ fontSize: 22 }}>{item.emoji || '📦'}</Text>
+        {item.supplierLogo ? (
+          <Image
+            source={{ uri: item.supplierLogo }}
+            style={{ width: 28, height: 28, borderRadius: 6 }}
+            resizeMode="contain"
+          />
+        ) : (
+          <Ionicons
+            name={item.categoryIcon || CATEGORY_ICONS[item.category] || 'cube-outline'}
+            size={22}
+            color={G.g3} />
+        )}
       </View>
       <View style={s.rowMain}>
         <Text style={s.rowName} numberOfLines={1}>{item.name}</Text>
@@ -277,11 +520,15 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
         <Text style={s.rowPrice}>₱{item.price}</Text>
         <Badge label={getStatus(item.stock, low)} />
         <View style={s.rowActions}>
-          <TouchableOpacity onPress={() => onEdit(item)} style={s.actionBtn}
+          <TouchableOpacity
+            onPress={() => onEdit(item)}
+            style={s.actionBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="create-outline" size={18} color={G.g3} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => onDelete(item)} style={s.actionBtn}
+          <TouchableOpacity
+            onPress={() => onDelete(item)}
+            style={s.actionBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="trash-outline" size={18} color={G.red} />
           </TouchableOpacity>
@@ -490,12 +737,12 @@ export default function InventoryScreen() {
 
         <PageTitle title="Inventory" subtitle="Manage your tindahan's products" />
 
-        {/* Banners */}
         {!isOnline ? (
           <View style={s.offlineBanner}>
             <Ionicons name="cloud-offline-outline" size={14} color="#92400E" />
             <Text style={s.offlineText}>
-              Offline · {pendingCount > 0
+              {'Offline · '}
+              {pendingCount > 0
                 ? `${pendingCount} change${pendingCount > 1 ? 's' : ''} will sync when online`
                 : 'Changes saved to device'}
             </Text>
@@ -512,12 +759,11 @@ export default function InventoryScreen() {
           </View>
         ) : null}
 
-        {/* Summary pills */}
         <View style={s.pills}>
           {[
-            { label: 'In Stock',  count: counts.inStock,  bg: G.g7,      text: G.g2        },
-            { label: 'Low Stock', count: counts.lowStock, bg: '#FFFBEB',  text: '#92400E'   },
-            { label: 'Out',       count: counts.outStock, bg: '#FEF2F2',  text: '#991B1B'   },
+            { label: 'In Stock',  count: counts.inStock,  bg: G.g7,      text: G.g2      },
+            { label: 'Low Stock', count: counts.lowStock, bg: '#FFFBEB',  text: '#92400E' },
+            { label: 'Out',       count: counts.outStock, bg: '#FEF2F2',  text: '#991B1B' },
           ].map(p => (
             <View key={p.label} style={[s.pill, { backgroundColor: p.bg }]}>
               <Text style={[s.pillCount, { color: p.text }]}>{p.count}</Text>
@@ -526,11 +772,13 @@ export default function InventoryScreen() {
           ))}
         </View>
 
-        {/* Search */}
         <View style={s.searchBar}>
           <Ionicons name="search-outline" size={16} style={{ marginRight: SPACING.sm }} />
-          <TextInput style={s.searchInput} placeholder="Search products…"
-             value={search} onChangeText={setSearch} />
+          <TextInput
+            style={s.searchInput}
+            placeholder="Search products…"
+            value={search}
+            onChangeText={setSearch} />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="close-circle" size={16} color={G.g5} />
@@ -538,24 +786,28 @@ export default function InventoryScreen() {
           )}
         </View>
 
-        {/* Category filter */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.catScroll}>
           {CATEGORIES.map(c => (
-            <TouchableOpacity key={c} onPress={() => setCat(c)}
+            <TouchableOpacity
+              key={c}
+              onPress={() => setCat(c)}
               style={[s.catChip, cat === c && s.catChipActive]}>
-              {c !== 'All' && <Text style={s.catChipEmoji}>{CATEGORY_EMOJIS[c]}</Text>}
+              {c !== 'All' && (
+                <Ionicons
+                  name={CATEGORY_ICONS[c]}
+                  size={13}
+                  color={cat === c ? G.g3 : G.muted} />
+              )}
               <Text style={[s.catText, cat === c && s.catTextActive]}>{c}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
-        {/* Product list */}
         {firstLoad ? <SkeletonList /> : (
           <View style={s.listCard}>
             <View style={s.listHeader}>
               <Text style={s.listTitle}>
-                {filtered.length} product{filtered.length !== 1 ? 's' : ''}
-                {cat !== 'All' ? ` in ${cat}` : ''}
+                {`${filtered.length} product${filtered.length !== 1 ? 's' : ''}${cat !== 'All' ? ` in ${cat}` : ''}`}
               </Text>
               <View style={s.listSubRow}>
                 <Ionicons name="arrow-down-outline" size={11} color={G.g5} />
@@ -567,14 +819,13 @@ export default function InventoryScreen() {
               <View style={s.empty}>
                 <Ionicons
                   name={products.length === 0 ? 'cube-outline' : 'search-outline'}
-                  size={52} color={G.g6} style={{ marginBottom: SPACING.md }}
-                />
+                  size={52} color={G.g6} style={{ marginBottom: SPACING.md }} />
                 <Text style={s.emptyTitle}>
                   {products.length === 0 ? 'No products yet' : 'No results found'}
                 </Text>
                 <Text style={s.emptyText}>
                   {products.length === 0
-                    ? 'Tap ＋ to add your first product!'
+                    ? 'Tap + to add your first product!'
                     : 'Try a different search or category.'}
                 </Text>
               </View>
@@ -596,7 +847,6 @@ export default function InventoryScreen() {
         )}
       </ScrollView>
 
-      {/* FAB */}
       <TouchableOpacity style={s.fab} onPress={() => setModal(true)} activeOpacity={0.85}>
         <Ionicons name="add" size={30} color={G.white} />
       </TouchableOpacity>
@@ -606,6 +856,7 @@ export default function InventoryScreen() {
         onClose={closeModal}
         onSave={editItem ? handleEdit : handleAdd}
         editItem={editItem}
+        isOnline={isOnline}
       />
     </View>
   );

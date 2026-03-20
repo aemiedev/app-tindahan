@@ -16,6 +16,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../AuthContext';
 import { s, C, G } from './styles/Dashboard.js';
 
+// ── Category icon map (matches Inventory) ─────────────────────────────────────
+const CATEGORY_ICONS = {
+  'Beverages':    'cafe-outline',
+  'Snacks':       'fast-food-outline',
+  'Condiments':   'nutrition-outline',
+  'Personal Care':'sparkles-outline',
+  'Canned Goods': 'layers-outline',
+  'Rice & Grains':'leaf-outline',
+  'Others':       'cube-outline',
+};
+
+const getCategoryIcon = (item) =>
+  item?.categoryIcon || CATEGORY_ICONS[item?.category] || 'cube-outline';
+
 // ── Helpers ────────────────────────────────────────────────────────────────────
 const loadLocal = async (key) => {
   try { const d = await AsyncStorage.getItem(key); return d ? JSON.parse(d) : []; }
@@ -39,11 +53,14 @@ const fmt = (n) => {
 const marginPct = (profit, revenue) =>
   revenue > 0 ? `${((profit / revenue) * 100).toFixed(1)}%` : '0%';
 
-// ── Stat card (gradient bg) ───────────────────────────────────────────────────
+// ── Stat card ─────────────────────────────────────────────────────────────────
 function StatCard({ icon, label, value, sub, warn }) {
   return (
     <View style={s.statCard}>
-      <LinearGradient colors={warn ? [C.g1, '#991B1B'] : G.stat} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+      <LinearGradient
+        colors={warn ? [C.g1, '#991B1B'] : G.stat}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}>
         <View style={s.statInner}>
           <Ionicons name={icon} size={20} color={warn ? '#FCA5A5' : C.g5} style={s.statIcon} />
           <Text style={s.statLabel}>{label}</Text>
@@ -52,6 +69,26 @@ function StatCard({ icon, label, value, sub, warn }) {
         </View>
       </LinearGradient>
     </View>
+  );
+}
+
+// ── Product Icon (supplier logo or category icon) ─────────────────────────────
+function ProductIcon({ item, size = 22, color }) {
+  if (item?.supplierLogo) {
+    return (
+      <Image
+        source={{ uri: item.supplierLogo }}
+        style={{ width: size, height: size, borderRadius: 4 }}
+        resizeMode="contain"
+      />
+    );
+  }
+  return (
+    <Ionicons
+      name={getCategoryIcon(item)}
+      size={size}
+      color={color || C.g3}
+    />
   );
 }
 
@@ -87,7 +124,7 @@ export default function DashboardScreen({ onNavigate }) {
     setRefreshing(false);
   };
 
-  // Derived
+  // ── Derived ─────────────────────────────────────────────────────────────────
   const todaySales   = useMemo(() => sales.filter(s_ => isToday(s_.createdAt)),    [sales]);
   const weekSales    = useMemo(() => sales.filter(s_ => isThisWeek(s_.createdAt)), [sales]);
   const recentSales  = useMemo(() =>
@@ -99,17 +136,25 @@ export default function DashboardScreen({ onNavigate }) {
   const weekRevenue  = useMemo(() => weekSales.reduce((t, s_)  => t + (s_.total  || 0), 0), [weekSales]);
   const allRevenue   = useMemo(() => sales.reduce((t, s_)      => t + (s_.total  || 0), 0), [sales]);
 
-  const outOfStock     = useMemo(() => products.filter(p => (p.stock || 0) <= 0),                                    [products]);
-  const lowStock       = useMemo(() => products.filter(p => (p.stock || 0) > 0 && (p.stock || 0) <= (p.low || 5)),  [products]);
-  const inStockCount   = useMemo(() => products.filter(p => (p.stock || 0) > (p.low || 5)).length,                   [products]);
-  const inventoryValue = useMemo(() => products.reduce((t, p) => t + ((p.stock || 0) * (p.price || 0)), 0),          [products]);
-  const activeSup      = useMemo(() => suppliers.filter(s_ => s_.status === 'Active').length,                         [suppliers]);
+  const outOfStock     = useMemo(() => products.filter(p => (p.stock || 0) <= 0),                                   [products]);
+  const lowStock       = useMemo(() => products.filter(p => (p.stock || 0) > 0 && (p.stock || 0) <= (p.low || 5)), [products]);
+  const inStockCount   = useMemo(() => products.filter(p => (p.stock || 0) > (p.low || 5)).length,                  [products]);
+  const inventoryValue = useMemo(() => products.reduce((t, p) => t + ((p.stock || 0) * (p.price || 0)), 0),         [products]);
+  const activeSup      = useMemo(() => suppliers.filter(s_ => s_.status === 'Active').length,                        [suppliers]);
 
   const bestSeller = useMemo(() => {
     const map = {};
     todaySales.forEach(s_ => {
-      if (!map[s_.productName])
-        map[s_.productName] = { name: s_.productName, emoji: s_.emoji || '📦', qty: 0, revenue: 0 };
+      if (!map[s_.productName]) {
+        map[s_.productName] = {
+          name:         s_.productName,
+          categoryIcon: s_.categoryIcon || null,
+          category:     s_.category     || null,
+          supplierLogo: s_.supplierLogo || null,
+          qty:          0,
+          revenue:      0,
+        };
+      }
       map[s_.productName].qty     += s_.qty   || 0;
       map[s_.productName].revenue += s_.total || 0;
     });
@@ -132,212 +177,226 @@ export default function DashboardScreen({ onNavigate }) {
   }
 
   return (
-    // Full-screen background gradient
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
-            colors={[C.g4]} tintColor={C.white} />
-        }>
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={s.content}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
+          colors={[C.g4]} tintColor={C.white} />
+      }>
 
-        {/* Greeting */}
-        <View style={s.greeting}>
-          <View>
-            <Text style={s.greetSub}>{greeting()}</Text>
-            <Text style={s.greetName}>{firstName} 👋</Text>
-          </View>
-          <View style={s.datePill}>
-            <Text style={s.dateText}>
-              {new Date().toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
-            </Text>
+      {/* ── Greeting ── */}
+      <View style={s.greeting}>
+        <View>
+          <Text style={s.greetSub}>{greeting()}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={s.greetName}>{firstName}</Text>
+            <Ionicons name="hand-right-outline" size={22} color={C.g3} />
           </View>
         </View>
+        <View style={s.datePill}>
+          <Text style={s.dateText}>
+            {new Date().toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
+          </Text>
+        </View>
+      </View>
 
-        {/* Hero card */}
-        <View style={s.hero}>
-          <LinearGradient colors={[C.g3, C.g4, C.g5]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-            <View style={s.heroInner}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.heroLabel}>Today's Revenue</Text>
-                <Text style={s.heroValue}>{fmt(todayRevenue)}</Text>
-                <View style={s.heroBadge}>
-                  <Ionicons name="trending-up-outline" size={13} color={C.white} />
-                  <Text style={s.heroBadgeText}>
-                    {fmt(todayProfit)} profit · {todaySales.length} sales
-                  </Text>
-                </View>
+      {/* ── Hero card ── */}
+      <View style={s.hero}>
+        <LinearGradient colors={[C.g3, C.g4, C.g5]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+          <View style={s.heroInner}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.heroLabel}>Today's Revenue</Text>
+              <Text style={s.heroValue}>{fmt(todayRevenue)}</Text>
+              <View style={s.heroBadge}>
+                <Ionicons name="trending-up-outline" size={13} color={C.white} />
+                <Text style={s.heroBadgeText}>
+                  {`${fmt(todayProfit)} profit · ${todaySales.length} sales`}
+                </Text>
               </View>
-              <Image source={avatar} style={s.heroAvatar} />
+            </View>
+            <Image source={avatar} style={s.heroAvatar} />
+          </View>
+        </LinearGradient>
+      </View>
+
+      {/* ── Stat rows ── */}
+      <View style={s.statRow}>
+        <StatCard icon="calendar-outline" label="This Week"  value={fmt(weekRevenue)}                       sub={`${weekSales.length} orders`} />
+        <StatCard icon="cube-outline"     label="Inventory"  value={`${inStockCount}/${products.length}`}   sub="in stock" warn={outOfStock.length > 0} />
+      </View>
+      <View style={s.statRow}>
+        <StatCard icon="pricetag-outline" label="Stock Value" value={fmt(inventoryValue)} sub="selling price" />
+        <StatCard icon="person-outline"   label="Suppliers"   value={`${activeSup}`}      sub={`of ${suppliers.length} active`} />
+      </View>
+
+      {/* ── White cards body ── */}
+      <View style={s.body}>
+
+        {/* Margin inline card */}
+        <View style={s.inlineCard}>
+          <LinearGradient colors={G.badge} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+            <View style={s.inlineInner}>
+              <View style={s.inlineLeft}>
+                <Ionicons name="analytics-outline" size={20} color={C.white} />
+                <Text style={s.inlineLabel}>Today's Margin</Text>
+              </View>
+              <Text style={s.inlineValue}>{marginPct(todayProfit, todayRevenue)}</Text>
             </View>
           </LinearGradient>
         </View>
 
-        {/* Stat row 1 */}
-        <View style={s.statRow}>
-          <StatCard icon="calendar-outline" label="This Week"  value={fmt(weekRevenue)}          sub={`${weekSales.length} orders`} />
-          <StatCard icon="cube-outline"     label="Inventory"  value={`${inStockCount}/${products.length}`} sub="in stock" warn={outOfStock.length > 0} />
-        </View>
-
-        {/* Stat row 2 */}
-        <View style={s.statRow}>
-          <StatCard icon="pricetag-outline" label="Stock Value" value={fmt(inventoryValue)} sub="selling price" />
-          <StatCard icon="person-outline"   label="Suppliers"   value={`${activeSup}`}     sub={`of ${suppliers.length} active`} />
-        </View>
-
-        {/* White cards body */}
-        <View style={s.body}>
-
-          {/* Margin */}
-          <View style={s.inlineCard}>
-            <LinearGradient colors={G.badge} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-              <View style={s.inlineInner}>
-                <View style={s.inlineLeft}>
-                  <Ionicons name="analytics-outline" size={20} color={C.white} />
-                  <Text style={s.inlineLabel}>Today's Margin</Text>
+        {/* Stock alerts */}
+        {(outOfStock.length > 0 || lowStock.length > 0) && (
+          <View style={s.card}>
+            <View style={s.cardHeader}>
+              <Text style={s.cardTitle}>Stock Alerts</Text>
+            </View>
+            {outOfStock.length > 0 && (
+              <View style={[s.alert, { backgroundColor: C.redBg }]}>
+                <Ionicons name="close-circle" size={18} color={C.red} style={{ marginTop: 1 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.alertText, { color: C.red }]}>
+                    {`${outOfStock.length} out of stock`}
+                  </Text>
+                  <Text style={[s.alertSub, { color: C.red, opacity: 0.7 }]}>
+                    {`${outOfStock.slice(0, 3).map(p => p.name).join(', ')}${outOfStock.length > 3 ? '…' : ''}`}
+                  </Text>
                 </View>
-                <Text style={s.inlineValue}>{marginPct(todayProfit, todayRevenue)}</Text>
+              </View>
+            )}
+            {lowStock.length > 0 && (
+              <View style={[s.alert, { backgroundColor: C.g7 }]}>
+                <Ionicons name="alert-circle" size={18} color={C.g3} style={{ marginTop: 1 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.alertText, { color: C.g2 }]}>
+                    {`${lowStock.length} running low`}
+                  </Text>
+                  <Text style={[s.alertSub, { color: C.g3 }]}>
+                    {`${lowStock.slice(0, 3).map(p => `${p.name} (${p.stock})`).join(', ')}${lowStock.length > 3 ? '…' : ''}`}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* Best seller */}
+        {bestSeller && (
+          <View style={s.bestCard}>
+            <LinearGradient colors={G.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+              <View style={s.bestInner}>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <Ionicons name="star" size={14} color={C.g3} />
+                    <Text style={s.bestTag}>Best Seller Today</Text>
+                  </View>
+                  <Text style={s.bestName}>{bestSeller.name}</Text>
+                  <Text style={s.bestMeta}>
+                    {`${bestSeller.qty} units · ${fmt(bestSeller.revenue)}`}
+                  </Text>
+                </View>
+                {/* Large category icon as the "hero" visual */}
+                <View style={s.bestIconWrap}>
+                  <ProductIcon item={bestSeller} size={38} color={C.g3} />
+                </View>
               </View>
             </LinearGradient>
           </View>
+        )}
 
-          {/* Alerts */}
-          {(outOfStock.length > 0 || lowStock.length > 0) && (
-            <View style={s.card}>
-              <View style={s.cardHeader}>
-                <Text style={s.cardTitle}>Stock Alerts</Text>
-              </View>
-              {outOfStock.length > 0 && (
-                <View style={[s.alert, { backgroundColor: C.redBg }]}>
-                  <Ionicons name="close-circle" size={18} color={C.red} style={{ marginTop: 1 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[s.alertText, { color: C.red }]}>{outOfStock.length} out of stock</Text>
-                    <Text style={[s.alertSub, { color: C.red, opacity: 0.7 }]}>
-                      {outOfStock.slice(0, 3).map(p => p.name).join(', ')}{outOfStock.length > 3 ? '…' : ''}
-                    </Text>
-                  </View>
-                </View>
-              )}
-              {lowStock.length > 0 && (
-                <View style={[s.alert, { backgroundColor: C.g7 }]}>
-                  <Ionicons name="alert-circle" size={18} color={C.g3} style={{ marginTop: 1 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[s.alertText, { color: C.g2 }]}>{lowStock.length} running low</Text>
-                    <Text style={[s.alertSub, { color: C.g3 }]}>
-                      {lowStock.slice(0, 3).map(p => `${p.name} (${p.stock})`).join(', ')}{lowStock.length > 3 ? '…' : ''}
-                    </Text>
-                  </View>
-                </View>
-              )}
+        {/* Recent sales */}
+        <View style={s.card}>
+          <View style={s.cardHeader}>
+            <Text style={s.cardTitle}>Recent Sales</Text>
+          </View>
+          {recentSales.length === 0 ? (
+            <View style={s.empty}>
+              <Ionicons name="cart-outline" size={32} color={C.g6} />
+              <Text style={s.emptyText}>No sales yet</Text>
             </View>
-          )}
-
-          {/* Best seller */}
-          {bestSeller && (
-            <View style={s.bestCard}>
-              <LinearGradient colors={G.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-                <View style={s.bestInner}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.bestTag}>⭐  Best Seller Today</Text>
-                    <Text style={s.bestName}>{bestSeller.name}</Text>
-                    <Text style={s.bestMeta}>{bestSeller.qty} units · {fmt(bestSeller.revenue)}</Text>
-                  </View>
-                  <Text style={{ fontSize: 42 }}>{bestSeller.emoji}</Text>
-                </View>
-              </LinearGradient>
-            </View>
-          )}
-
-          {/* Recent sales — white card */}
-          <View style={s.card}>
-            <View style={s.cardHeader}>
-              <Text style={s.cardTitle}>Recent Sales</Text>
-            </View>
-            {recentSales.length === 0 ? (
-              <View style={s.empty}>
-                <Ionicons name="cart-outline" size={32} color={C.g6} />
-                <Text style={s.emptyText}>No sales yet</Text>
-              </View>
-            ) : recentSales.map((sale, i) => (
+          ) : (
+            recentSales.map((sale, i) => (
               <View key={sale.id || i}>
                 <View style={s.saleRow}>
                   <View style={s.saleEmoji}>
-                    <Text style={{ fontSize: 18 }}>{sale.emoji || '📦'}</Text>
+                    <ProductIcon item={sale} size={18} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.saleName} numberOfLines={1}>{sale.productName}</Text>
                     <Text style={s.saleMeta}>
-                      {sale.qty}x · {sale.payment} · {isToday(sale.createdAt)
+                      {`${sale.qty}x · ${sale.payment} · ${isToday(sale.createdAt)
                         ? formatTime(sale.createdAt)
-                        : new Date(sale.createdAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}
+                        : new Date(sale.createdAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}`}
                     </Text>
                   </View>
-                  <Text style={s.saleTotal}>₱{(sale.total || 0).toFixed(2)}</Text>
+                  <Text style={s.saleTotal}>{`₱${(sale.total || 0).toFixed(2)}`}</Text>
                 </View>
                 {i < recentSales.length - 1 && <View style={s.sep} />}
               </View>
-            ))}
-          </View>
-
-          {/* Low stock — white card */}
-          {lowStock.length > 0 && (
-            <View style={s.card}>
-              <View style={s.cardHeader}>
-                <Text style={s.cardTitle}>Low Stock</Text>
-              </View>
-              {lowStock.slice(0, 5).map((p, i) => {
-                const ratio  = Math.min(((p.stock || 0) / ((p.low || 5) * 3)) * 100, 100);
-                const isCrit = (p.stock || 0) <= 2;
-                return (
-                  <View key={p.id || i}>
-                    <View style={s.stockRow}>
-                      <View style={s.stockEmoji}>
-                        <Text style={{ fontSize: 16 }}>{p.emoji || '📦'}</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.stockName} numberOfLines={1}>{p.name}</Text>
-                        <View style={s.stockBar}>
-                          <View style={[s.stockFill, {
-                            width: `${ratio}%`,
-                            backgroundColor: isCrit ? C.red : C.g3,
-                          }]} />
-                        </View>
-                      </View>
-                      <Text style={[s.stockQty, { color: isCrit ? C.red : C.g2 }]}>
-                        {p.stock} left
-                      </Text>
-                    </View>
-                    {i < Math.min(lowStock.length, 5) - 1 && <View style={s.sep} />}
-                  </View>
-                );
-              })}
-            </View>
+            ))
           )}
-
-          {/* Footer — gradient */}
-          <View style={s.footer}>
-            <LinearGradient colors={G.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-              <View style={s.footerInner}>
-                {[
-                  { label: 'Sales',     value: sales.length     },
-                  { label: 'Products',  value: products.length  },
-                  { label: 'Suppliers', value: suppliers.length },
-                  { label: 'All-time',  value: fmt(allRevenue)  },
-                ].map((item, i, arr) => (
-                  <React.Fragment key={item.label}>
-                    <View style={s.footerItem}>
-                      <Text style={s.footerVal}>{item.value}</Text>
-                      <Text style={s.footerLbl}>{item.label}</Text>
-                    </View>
-                    {i < arr.length - 1 && <View style={s.footerDiv} />}
-                  </React.Fragment>
-                ))}
-              </View>
-            </LinearGradient>
-          </View>
-
-          <View style={{ height: 16 }} />
         </View>
-      </ScrollView>
+
+        {/* Low stock */}
+        {lowStock.length > 0 && (
+          <View style={s.card}>
+            <View style={s.cardHeader}>
+              <Text style={s.cardTitle}>Low Stock</Text>
+            </View>
+            {lowStock.slice(0, 5).map((p, i) => {
+              const ratio  = Math.min(((p.stock || 0) / ((p.low || 5) * 3)) * 100, 100);
+              const isCrit = (p.stock || 0) <= 2;
+              return (
+                <View key={p.id || i}>
+                  <View style={s.stockRow}>
+                    <View style={s.stockEmoji}>
+                      <ProductIcon item={p} size={16} color={isCrit ? C.red : C.g3} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.stockName} numberOfLines={1}>{p.name}</Text>
+                      <View style={s.stockBar}>
+                        <View style={[s.stockFill, {
+                          width: `${ratio}%`,
+                          backgroundColor: isCrit ? C.red : C.g3,
+                        }]} />
+                      </View>
+                    </View>
+                    <Text style={[s.stockQty, { color: isCrit ? C.red : C.g2 }]}>
+                      {`${p.stock} left`}
+                    </Text>
+                  </View>
+                  {i < Math.min(lowStock.length, 5) - 1 && <View style={s.sep} />}
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Footer */}
+        <View style={s.footer}>
+          <LinearGradient colors={G.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+            <View style={s.footerInner}>
+              {[
+                { label: 'Sales',     value: sales.length     },
+                { label: 'Products',  value: products.length  },
+                { label: 'Suppliers', value: suppliers.length },
+                { label: 'All-time',  value: fmt(allRevenue)  },
+              ].map((item, i, arr) => (
+                <React.Fragment key={item.label}>
+                  <View style={s.footerItem}>
+                    <Text style={s.footerVal}>{item.value}</Text>
+                    <Text style={s.footerLbl}>{item.label}</Text>
+                  </View>
+                  {i < arr.length - 1 && <View style={s.footerDiv} />}
+                </React.Fragment>
+              ))}
+            </View>
+          </LinearGradient>
+        </View>
+
+        <View style={{ height: 16 }} />
+      </View>
+    </ScrollView>
   );
 }

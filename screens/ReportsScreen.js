@@ -6,7 +6,8 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../AuthContext';
 import { PageTitle } from '../components/ui';
-import { s, bc, st, G, CAT_COLORS } from './styles/Report';
+import { s, bc, st, CAT_COLORS } from './styles/Report';
+import {G} from './styles/theme.js'
 
 // ── Storage ────────────────────────────────────────────────────────────────────
 const loadLocal = async (key) => {

@@ -1,23 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { FONTS, RADIUS, SPACING } from '../../theme';
+import {G} from './theme.js';
 
-// ── Green palette tokens ───────────────────────────────────────────────────────
-export const G = {
-  g1:    '#0A4A2A',
-  g2:    '#166534',
-  g3:    '#16A34A',
-  g4:    '#22C55E',
-  g5:    '#4ADE80',
-  g6:    '#BBF7D0',
-  g7:    '#F0FDF4',
-  white: '#FFFFFF',
-  text:  '#052E16',
-  muted: '#166534',
-  sep:   '#DCFCE7',
-  gray:  '#6B7280',
-  red:   '#EF4444',
-  redBg: '#FEF2F2',
-};
+
 
 // ── Status badge colors ────────────────────────────────────────────────────────
 export const STATUS_COLORS = {
@@ -27,7 +12,7 @@ export const STATUS_COLORS = {
 
 // ── Screen styles ─────────────────────────────────────────────────────────────
 export const s = StyleSheet.create({
-  root:    { flex: 1, backgroundColor: G.g7 },
+  root:    { flex: 1},
   content: { padding: SPACING.lg, paddingBottom: 120 },
 
   // ── Banners ────────────────────────────────────────────────────────────────
@@ -46,15 +31,17 @@ export const s = StyleSheet.create({
   pillCount: { fontSize: FONTS.sizes.xl, fontWeight: '800' },
   pillLabel: { fontSize: FONTS.sizes.xs, fontWeight: '600', marginTop: 1 },
 
-  // ── Search bar ─────────────────────────────────────────────────────────────
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: G.white, borderRadius: RADIUS.lg,
-    paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-    borderWidth: 1, borderColor: G.g6, marginBottom: SPACING.md,
-    shadowColor: G.g2, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, elevation: 1,
-  },
-  searchInput: { flex: 1, fontSize: FONTS.sizes.sm, color: G.text },
+ 
+   // ── Search bar ─────────────────────────────────────────────────────────────
+   searchBar: {
+     flexDirection: 'row', alignItems: 'center',
+     backgroundColor: G.white, borderRadius: RADIUS.lg,
+     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
+     borderWidth: 1, borderColor: 'hsla(0, 0%, 0%, 0.51)',
+     marginBottom: SPACING.md,
+     shadowOpacity: 0.06, elevation: 1,
+   },
+   searchInput: { flex: 1, fontSize: FONTS.sizes.sm, color: G.text },
   searchClear: { fontSize: FONTS.sizes.sm, color: G.g5 },
 
   // ── Category filter ────────────────────────────────────────────────────────
@@ -199,13 +186,13 @@ export const ms = StyleSheet.create({
 
   body:  { padding: SPACING.xl },
   field: { marginBottom: SPACING.md },
-  label: { fontSize: FONTS.sizes.sm, fontWeight: '600', color: G.text, marginBottom: 6 },
+  label: { fontSize: FONTS.sizes.sm, fontWeight: '600', marginBottom: 6 },
   req:   { color: G.red },
 
   input: {
-    borderWidth: 1.5, borderColor: G.g6, borderRadius: RADIUS.lg,
+    borderWidth: 0.8, borderColor: G.g1, borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-    fontSize: FONTS.sizes.base, color: G.text, backgroundColor: G.g7,
+    fontSize: FONTS.sizes.base
   },
   inputMulti: { minHeight: 72, textAlignVertical: 'top', paddingTop: SPACING.sm },
 
@@ -219,7 +206,7 @@ export const ms = StyleSheet.create({
     flexDirection: 'row', gap: SPACING.md, padding: SPACING.xl,
     borderTopWidth: 1, borderTopColor: G.sep,
   },
-  cancelBtn:  { flex: 1, borderWidth: 1, borderColor: G.g6, borderRadius: RADIUS.lg, paddingVertical: SPACING.md, alignItems: 'center' },
+  cancelBtn:  { flex: 1, borderWidth: 1, borderColor: G.gray, borderRadius: RADIUS.lg, paddingVertical: SPACING.md, alignItems: 'center' },
   cancelText: { fontSize: FONTS.sizes.base, fontWeight: '600', color: G.muted },
   saveBtn:    {
     flex: 1, backgroundColor: G.g3, borderRadius: RADIUS.lg,

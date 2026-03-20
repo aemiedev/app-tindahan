@@ -11,11 +11,12 @@ import {
   doc, getDocs, serverTimestamp, query, orderBy,
 } from 'firebase/firestore';
 import { db } from '../firebaseConfig';
-import { Ionicons } from '@expo/vector-icons';term
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../AuthContext';
 import { SPACING } from '../theme';
 import { PageTitle } from '../components/ui';
-import { s, dt, ms, G, STATUS_COLORS } from './styles/Suppliers';
+import { s, dt, ms, STATUS_COLORS } from './styles/Suppliers';
+import {G} from './styles/theme.js'
 
 // ── Storage helpers ────────────────────────────────────────────────────────────
 const SUPPLIERS_KEY = (uid) => `tindahero_suppliers_${uid}`;
@@ -105,21 +106,21 @@ function SupplierFormModal({ visible, onClose, onSave, editItem }) {
               <View style={ms.field}>
                 <Text style={ms.label}>Supplier / Company Name <Text style={ms.req}>*</Text></Text>
                 <TextInput style={ms.input} placeholder="e.g. Coca-Cola Distributors PH"
-                  placeholderTextColor={G.g5} value={form.name}
+                   value={form.name}
                   onChangeText={v => set('name', v)} autoCapitalize="words" />
               </View>
 
               <View style={ms.field}>
                 <Text style={ms.label}>Contact Number <Text style={ms.req}>*</Text></Text>
                 <TextInput style={ms.input} placeholder="e.g. 09171234567"
-                  placeholderTextColor={G.g5} value={form.contact}
+                   value={form.contact}
                   onChangeText={v => set('contact', v)} keyboardType="phone-pad" />
               </View>
 
               <View style={ms.field}>
                 <Text style={ms.label}>Email Address</Text>
                 <TextInput style={ms.input} placeholder="e.g. supplier@email.com (optional)"
-                  placeholderTextColor={G.g5} value={form.email}
+                   value={form.email}
                   onChangeText={v => set('email', v)} keyboardType="email-address" autoCapitalize="none" />
               </View>
 
@@ -127,7 +128,7 @@ function SupplierFormModal({ visible, onClose, onSave, editItem }) {
                 <Text style={ms.label}>Address</Text>
                 <TextInput style={[ms.input, ms.inputMulti]}
                   placeholder="e.g. Brgy. San Antonio, Catbalogan City (optional)"
-                  placeholderTextColor={G.g5} value={form.address}
+                   value={form.address}
                   onChangeText={v => set('address', v)} autoCapitalize="words"
                   multiline numberOfLines={2} />
               </View>
@@ -135,7 +136,7 @@ function SupplierFormModal({ visible, onClose, onSave, editItem }) {
               <View style={ms.field}>
                 <Text style={ms.label}>Products Supplied</Text>
                 <TextInput style={ms.input} placeholder="e.g. Coke, Sprite, Royal (optional)"
-                  placeholderTextColor={G.g5} value={form.products}
+                   value={form.products}
                   onChangeText={v => set('products', v)} autoCapitalize="words" />
               </View>
 
@@ -169,7 +170,7 @@ function SupplierFormModal({ visible, onClose, onSave, editItem }) {
                 <Text style={ms.label}>Notes</Text>
                 <TextInput style={[ms.input, ms.inputMulti]}
                   placeholder="e.g. Delivers every Monday, minimum order ₱500 (optional)"
-                  placeholderTextColor={G.g5} value={form.notes}
+                   value={form.notes}
                   onChangeText={v => set('notes', v)} autoCapitalize="sentences"
                   multiline numberOfLines={3} />
               </View>
@@ -577,9 +578,9 @@ export default function SuppliersScreen() {
 
         {/* Search */}
         <View style={s.searchBar}>
-          <Text style={s.searchIcon}>🔍</Text>
+             <Ionicons name="search-outline" size={16} style={{ marginRight: SPACING.sm }} />
           <TextInput style={s.searchInput} placeholder="Search name, contact, products…"
-            placeholderTextColor={G.g5} value={search} onChangeText={setSearch} />
+             value={search} onChangeText={setSearch} />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="close-circle" size={16} color={G.g5} />

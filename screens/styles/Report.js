@@ -1,22 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { FONTS, RADIUS, SPACING } from '../../theme';
+import {G} from './theme.js';
 
-// ── Green palette tokens ───────────────────────────────────────────────────────
-export const G = {
-  g1:    '#0A4A2A',
-  g2:    '#166534',
-  g3:    '#16A34A',
-  g4:    '#22C55E',
-  g5:    '#4ADE80',
-  g6:    '#BBF7D0',
-  g7:    '#F0FDF4',
-  white: '#FFFFFF',
-  text:  '#052E16',
-  muted: '#166534',
-  sep:   '#DCFCE7',
-  gray:  '#6B7280',
-  red:   '#EF4444',
-};
 
 // Category chart colors — green-harmonious palette
 export const CAT_COLORS = [

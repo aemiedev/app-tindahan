@@ -1,23 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../theme';
-
-// ── Green palette tokens ───────────────────────────────────────────────────────
-const G = {
-  g1:    '#0A4A2A',
-  g2:    '#166534',
-  g3:    '#16A34A',
-  g4:    '#22C55E',
-  g5:    '#4ADE80',
-  g6:    '#BBF7D0',
-  g7:    '#F0FDF4',
-  white: '#FFFFFF',
-  text:  '#052E16',
-  muted: '#166534',
-  sep:   '#DCFCE7',
-  gray:  '#6B7280',
-  red:   '#EF4444',
-  redBg: '#FEF2F2',
-};
+import {G} from './theme.js';
 
 export const s = StyleSheet.create({
   root:    { flex: 1 },

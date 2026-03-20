@@ -1,22 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { FONTS, RADIUS, SPACING } from '../../theme';
-
-// ── Green palette tokens ───────────────────────────────────────────────────────
-export const G = {
-  g1:    '#0A4A2A',
-  g2:    '#166534',
-  g3:    '#16A34A',
-  g4:    '#22C55E',
-  g5:    '#4ADE80',
-  g6:    '#BBF7D0',
-  g7:    '#F0FDF4',
-  white: '#FFFFFF',
-  text:  '#052E16',
-  muted: '#166534',
-  sep:   '#DCFCE7',
-  gray:  '#6B7280',
-  red:   '#EF4444',
-};
+import {G} from './theme.js';
 
 // ── Screen styles ─────────────────────────────────────────────────────────────
 export const s = StyleSheet.create({
@@ -143,13 +127,13 @@ export const ms = StyleSheet.create({
   closeX:     { fontSize: FONTS.sizes.sm, color: G.muted },
 
   searchWrap: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: G.g7,
+    flexDirection: 'row', alignItems: 'center', 
     margin: SPACING.lg, borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-    borderWidth: 1, borderColor: G.g6,
+    borderWidth: 0.8, 
   },
   searchIcon:  { fontSize: 14, marginRight: SPACING.sm },
-  searchInput: { flex: 1, fontSize: FONTS.sizes.sm, color: G.text },
+  searchInput: { flex: 1, fontSize: FONTS.sizes.sm },
 
   productRow:   { flexDirection: 'row', alignItems: 'center', padding: SPACING.lg, gap: SPACING.md },
   productEmoji: { width: 44, height: 44, borderRadius: RADIUS.md, backgroundColor: G.g7, alignItems: 'center', justifyContent: 'center' },
