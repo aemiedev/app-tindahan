@@ -151,12 +151,10 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
               <View style={ms.headerLeft}>
                 {step === 2 && (
                   <TouchableOpacity onPress={() => setStep(1)} style={ms.backBtn}>
-                    <Ionicons name="arrow-back-outline" size={18} color={G.g3} />
+                    <Ionicons name="arrow-back-outline" size={18}/>
                   </TouchableOpacity>
                 )}
-                <Ionicons
-                  name={step === 1 ? 'cart-outline' : 'receipt-outline'}
-                  size={20} color={G.g3} />
+                
                 <Text style={ms.title}>
                   {step === 1 ? 'Select Product' : 'Record Sale'}
                 </Text>
@@ -230,11 +228,11 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   end={{ x: 1, y: 0 }}
                   style={ms.selectedCard}>
                   <View style={ms.selectedIconWrap}>
-                    <ProductIcon item={selected} size={26} color={C.g5} />
+                    <ProductIcon item={selected} size={26} color={C.g6} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[ms.selectedName, { color: C.white }]}>{selected.name}</Text>
-                    <Text style={[ms.selectedMeta, { color: C.g5 }]}>
+                    <Text style={[ms.selectedMeta, { color: '#b9f790' }]}>
                       {`₱${selected.price} per unit · ${selected.stock} in stock`}
                     </Text>
                   </View>
@@ -244,9 +242,8 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   <Text style={ms.label}>Quantity</Text>
                   <View style={ms.qtyRow}>
                     <TouchableOpacity
-                      style={ms.qtyBtn}
                       onPress={() => setQty(q => String(Math.max(1, (parseInt(q) || 1) - 1)))}>
-                      <Ionicons name="remove" size={22} color={G.white} />
+                      <Ionicons name="remove" size={20} />
                     </TouchableOpacity>
                     <TextInput
                       style={ms.qtyInput}
@@ -256,9 +253,8 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                       textAlign="center"
                     />
                     <TouchableOpacity
-                      style={ms.qtyBtn}
                       onPress={() => setQty(q => String(Math.min(selected.stock, (parseInt(q) || 0) + 1)))}>
-                      <Ionicons name="add" size={22} color={G.white} />
+                      <Ionicons name="add" size={20}/>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -297,7 +293,6 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   <TextInput
                     style={ms.input}
                     placeholder="e.g. Regular customer, bulk order…"
-                    placeholderTextColor={G.g5}
                     value={note}
                     onChangeText={setNote}
                     autoCapitalize="sentences"
@@ -313,8 +308,7 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   <Text style={ms.cancelText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
-                  <Ionicons name="checkmark-circle-outline" size={16} color={G.white} />
-                  <Text style={ms.saveText}>{`Confirm Sale · ₱${total.toFixed(2)}`}</Text>
+                  <Text style={ms.saveText}>{`Confirm Sale = ₱${total.toFixed(2)}`}</Text>
                 </TouchableOpacity>
               </View>
             )}

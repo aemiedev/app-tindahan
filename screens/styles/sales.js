@@ -140,7 +140,7 @@ export const ms = StyleSheet.create({
   productInfo:  { flex: 1 },
   productName:  { fontSize: FONTS.sizes.sm, fontWeight: '700', color: G.text },
   productMeta:  { fontSize: FONTS.sizes.xs, color: G.gray, marginTop: 2 },
-  productPrice: { fontSize: FONTS.sizes.base, fontWeight: '800', color: G.g3 },
+  productPrice: { fontSize: FONTS.sizes.base, fontWeight: '800', color: G.g1 },
   sep:          { height: 1, backgroundColor: G.sep, marginHorizontal: SPACING.lg },
 
   emptyWrap:  { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
@@ -151,16 +151,16 @@ export const ms = StyleSheet.create({
   field: { marginBottom: SPACING.md },
   label: { fontSize: FONTS.sizes.sm, fontWeight: '600', color: G.text, marginBottom: 6 },
   input: {
-    borderWidth: 1.5, borderColor: G.g6, borderRadius: RADIUS.lg,
+    borderWidth: 1, borderColor: 'none', borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
-    fontSize: FONTS.sizes.base, color: G.text, backgroundColor: G.g7,
+    fontSize: FONTS.sizes.base, color: G.text,
   },
 
   selectedCard: {
     flexDirection: 'row', alignItems: 'center', gap: SPACING.md,
-    backgroundColor: G.g7, borderRadius: RADIUS.lg,
+    backgroundColor: G.g7,
     padding: SPACING.md, marginBottom: SPACING.lg,
-    borderWidth: 1, borderColor: G.g6,
+    borderWidth: 1, borderColor: G.g7,
   },
   selectedName: { fontSize: FONTS.sizes.base, fontWeight: '800', color: G.text },
   selectedMeta: { fontSize: FONTS.sizes.xs, color: G.muted, marginTop: 2 },
@@ -171,9 +171,9 @@ export const ms = StyleSheet.create({
     backgroundColor: G.g3, alignItems: 'center', justifyContent: 'center',
   },
   qtyInput: {
-    flex: 1, borderWidth: 1.5, borderColor: G.g6, borderRadius: RADIUS.lg,
+    flex: 1, borderWidth: 1, borderColor: G.gray, borderRadius: RADIUS.lg,
     paddingVertical: SPACING.sm, fontSize: 24, fontWeight: '800',
-    color: G.text, backgroundColor: G.g7,
+    color: G.text,
   },
 
   totalCard: {
@@ -193,7 +193,7 @@ export const ms = StyleSheet.create({
     borderRadius: RADIUS.full, borderWidth: 1.5,
     borderColor: G.g6, backgroundColor: G.white,
   },
-  payChipActive: { backgroundColor: G.g3, borderColor: G.g3 },
+  payChipActive: { backgroundColor: '#63c522', borderColor: G.g3, color: G.white },
   payIcon:       { fontSize: 14 },
   payText:       { fontSize: FONTS.sizes.sm, fontWeight: '600', color: G.muted },
   payTextActive: { color: G.white },
@@ -202,7 +202,7 @@ export const ms = StyleSheet.create({
     flexDirection: 'row', gap: SPACING.md, padding: SPACING.xl,
     borderTopWidth: 1, borderTopColor: G.sep,
   },
-  cancelBtn:  { flex: 1, borderWidth: 1, borderColor: G.g6, borderRadius: RADIUS.lg, paddingVertical: SPACING.md, alignItems: 'center' },
+  cancelBtn:  { flex: 1, borderWidth: 1, borderRadius: RADIUS.lg, paddingVertical: SPACING.md, alignItems: 'center' },
   cancelText: { fontSize: FONTS.sizes.base, fontWeight: '600', color: G.muted },
   saveBtn:    {
     flex: 2, backgroundColor: G.g3, borderRadius: RADIUS.lg,

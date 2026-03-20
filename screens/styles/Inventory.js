@@ -165,7 +165,7 @@ export const ms = StyleSheet.create({
     borderRadius: RADIUS.full, borderWidth: 1.5,
     borderColor: G.g6, backgroundColor: G.white,
   },
-  catChipActive:     { backgroundColor: G.g3, borderColor: G.g3 },
+  catChipActive:     { backgroundColor: G.g3, borderColor: G.g3, color: 'white' },
   catEmoji:          { fontSize: 14 },
   catChipText:       { fontSize: FONTS.sizes.sm, fontWeight: '600', color: G.muted },
   catChipTextActive: { color: G.white },
