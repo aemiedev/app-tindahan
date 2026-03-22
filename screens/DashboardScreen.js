@@ -35,10 +35,19 @@ const loadLocal = async (key) => {
   try { const d = await AsyncStorage.getItem(key); return d ? JSON.parse(d) : []; }
   catch { return []; }
 };
-const isToday    = (iso) => new Date(iso).toDateString() === new Date().toDateString();
-const isThisWeek = (iso) => (new Date() - new Date(iso)) / 86400000 <= 7;
-const formatTime = (iso) =>
-  new Date(iso).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
+
+const toDate = (val) => {
+  if (!val) return new Date(NaN);
+  if (val?.toDate) return val.toDate();           // Firestore Timestamp
+  if (val?.seconds) return new Date(val.seconds * 1000); // plain {seconds, nanoseconds}
+  return new Date(val);                            // ISO string / number fallback
+};
+
+
+const isToday    = (val) => toDate(val).toDateString() === new Date().toDateString();
+const isThisWeek = (val) => (new Date() - toDate(val)) / 86400000 <= 7;
+const formatTime = (val) =>
+  toDate(val).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
 const greeting = () => {
   const h = new Date().getHours();
   if (h < 12) return 'Good morning';
@@ -324,9 +333,9 @@ export default function DashboardScreen({ onNavigate }) {
                   <View style={{ flex: 1 }}>
                     <Text style={s.saleName} numberOfLines={1}>{sale.productName}</Text>
                     <Text style={s.saleMeta}>
-                      {`${sale.qty}x · ${sale.payment} · ${isToday(sale.createdAt)
-                        ? formatTime(sale.createdAt)
-                        : new Date(sale.createdAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}`}
+                    {`${sale.qty}x · ${sale.payment} · ${isToday(sale.createdAt)
+                      ? formatTime(sale.createdAt)
+                      : toDate(sale.createdAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}`}
                     </Text>
                   </View>
                   <Text style={s.saleTotal}>{`₱${(sale.total || 0).toFixed(2)}`}</Text>
