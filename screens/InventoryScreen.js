@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView, Platform, Image, SafeAreaView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LinearGradient } from 'expo-linear-gradient';
 import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -18,65 +19,38 @@ import { Badge, MiniBar, PageTitle } from '../components/ui';
 import { s, sk, ms } from './styles/Inventory';
 import { G } from './styles/theme.js';
 
-
 // ── Autocomplete styles ────────────────────────────────────────────────────────
 const ac = {
   inputIcon: {
     position: 'absolute',
-    right: 10,
-    top: 0,
-    bottom: 0,
+    right: 10, top: 0, bottom: 0,
     justifyContent: 'center',
   },
   dropdown: {
     backgroundColor: '#fff',
-    borderRadius: 10,
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    zIndex: 999,
-    overflow: 'hidden',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10,
-    shadowRadius: 8,
+    borderRadius: 14, marginTop: 6,
+    borderWidth: 1.5, borderColor: 'rgba(38,70,83,0.12)',
+    zIndex: 999, overflow: 'hidden',
+    elevation: 6,
+    shadowColor: '#0A2230',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12, shadowRadius: 12,
   },
   dropRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 14, paddingVertical: 12,
   },
   logoWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: 34, height: 34, borderRadius: 10,
     backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    marginRight: 10,
+    alignItems: 'center', justifyContent: 'center',
+    overflow: 'hidden', marginRight: 12,
+    borderWidth: 1, borderColor: 'rgba(38,70,83,0.08)',
   },
-  logo: {
-    width: 26,
-    height: 26,
-  },
-  dropName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  dropMeta: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 1,
-  },
-  sep: {
-    height: 1,
-    backgroundColor: '#F3F4F6',
-    marginHorizontal: 12,
-  },
+  logo: { width: 26, height: 26 },
+  dropName: { fontSize: 14, fontWeight: '700', color: '#111827' },
+  dropMeta: { fontSize: 12, color: '#6B7280', marginTop: 1, fontWeight: '500' },
+  sep: { height: 1, backgroundColor: '#F3F4F6', marginHorizontal: 12 },
 };
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -85,7 +59,6 @@ const CATEGORIES = [
   'Personal Care', 'Canned Goods', 'Rice & Grains', 'Others',
 ];
 
-// Ionicons name for each category (used in chips + product rows)
 const CATEGORY_ICONS = {
   'Beverages':    'cafe-outline',
   'Snacks':       'fast-food-outline',
@@ -95,6 +68,9 @@ const CATEGORY_ICONS = {
   'Rice & Grains':'leaf-outline',
   'Others':       'cube-outline',
 };
+
+// Icon shown for the "All" filter chip
+const ALL_ICON = 'grid-outline';
 
 const getStatus = (stock, low) => {
   if (stock <= 0)   return 'Out of Stock';
@@ -145,7 +121,12 @@ const SkeletonRow = () => (
 
 const SkeletonList = () => (
   <View style={s.listCard}>
-    <View style={s.listHeader}><View style={sk.headerLine} /></View>
+    <View style={s.listHeader}>
+      <View style={s.listHeaderLeft}>
+        <View style={s.listHeaderDot} />
+        <View style={sk.headerLine} />
+      </View>
+    </View>
     {[1, 2, 3, 4].map(i => (
       <View key={i}>
         <SkeletonRow />
@@ -156,8 +137,6 @@ const SkeletonList = () => (
 );
 
 // ── Supplier Autocomplete ──────────────────────────────────────────────────────
-// Clearbit free API — no key needed. Skips fetch when offline.
-
 function useCompanySuggest(queryText, isOnline) {
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading]         = useState(false);
@@ -165,18 +144,13 @@ function useCompanySuggest(queryText, isOnline) {
 
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
-
     const trimmed = queryText.trim();
-    if (trimmed.length < 2 || !isOnline) {
-      setSuggestions([]);
-      setLoading(false);
-      return;
-    }
+    if (trimmed.length < 2 || !isOnline) { setSuggestions([]); setLoading(false); return; }
 
     setLoading(true);
     timerRef.current = setTimeout(async () => {
       try {
-        const url = `https://autocomplete.clearbit.com/v1/companies/suggest?query=${encodeURIComponent(trimmed)}`;
+        const url  = `https://autocomplete.clearbit.com/v1/companies/suggest?query=${encodeURIComponent(trimmed)}`;
         const res  = await fetch(url);
         const json = await res.json();
         setSuggestions(Array.isArray(json) ? json.slice(0, 5) : []);
@@ -198,31 +172,17 @@ function SupplierAutocomplete({ value, onChange, onSelect, isOnline }) {
   const [showDropdown, setShowDropdown] = useState(false);
   const { suggestions, loading, clear } = useCompanySuggest(value, isOnline);
 
-  const handleTextChange = (text) => {
-    onChange(text);
-    setShowDropdown(true);
-  };
-
-  const handleSelect = (company) => {
-    onChange(company.name);
-    onSelect?.(company);
-    setShowDropdown(false);
-    clear();
-  };
-
-  const handleBlur = () => {
-    setTimeout(() => setShowDropdown(false), 150);
-  };
-
+  const handleTextChange = (text) => { onChange(text); setShowDropdown(true); };
+  const handleSelect = (company) => { onChange(company.name); onSelect?.(company); setShowDropdown(false); clear(); };
+  const handleBlur   = () => { setTimeout(() => setShowDropdown(false), 150); };
   const showList = showDropdown && (loading || suggestions.length > 0);
 
   return (
     <View style={ms.field}>
       <Text style={ms.label}>Supplier</Text>
-
       <View style={{ position: 'relative' }}>
         <TextInput
-          style={[ms.input, { paddingRight: 36 }]}
+          style={[ms.input, { paddingRight: 38 }]}
           placeholder="e.g. Coca-Cola PH (optional)"
           value={value}
           onChangeText={handleTextChange}
@@ -237,10 +197,10 @@ function SupplierAutocomplete({ value, onChange, onSelect, isOnline }) {
             <TouchableOpacity
               onPress={() => { onChange(''); clear(); }}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close-circle" size={16} color={G.muted} />
+              <Ionicons name="close-circle" size={17} color={G.muted} />
             </TouchableOpacity>
           ) : (
-            <Ionicons name="business-outline" size={16} color={G.muted} />
+            <Ionicons name="business-outline" size={17} color={G.muted} />
           )}
         </View>
       </View>
@@ -250,21 +210,14 @@ function SupplierAutocomplete({ value, onChange, onSelect, isOnline }) {
           {loading && suggestions.length === 0 ? (
             <View style={ac.dropRow}>
               <ActivityIndicator size="small" color={G.muted} />
-              <Text style={ac.dropMeta}>Searching companies…</Text>
+              <Text style={[ac.dropMeta, { marginLeft: 8 }]}>Searching companies…</Text>
             </View>
           ) : (
             suggestions.map((item, index) => (
               <View key={item.domain}>
-                <TouchableOpacity
-                  style={ac.dropRow}
-                  onPress={() => handleSelect(item)}
-                  activeOpacity={0.7}>
+                <TouchableOpacity style={ac.dropRow} onPress={() => handleSelect(item)} activeOpacity={0.7}>
                   <View style={ac.logoWrap}>
-                    <Image
-                      source={{ uri: item.logo }}
-                      style={ac.logo}
-                      resizeMode="contain"
-                    />
+                    <Image source={{ uri: item.logo }} style={ac.logo} resizeMode="contain" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={ac.dropName} numberOfLines={1}>{item.name}</Text>
@@ -345,11 +298,14 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
           <View style={ms.sheet}>
             <View style={ms.handle} />
 
+            {/* ── Header ── */}
             <View style={ms.header}>
               <View style={ms.headerLeft}>
-                <Ionicons
-                  name={editItem ? 'create-outline' : 'add-circle-outline'}
-                  size={20} color={G.g3} />
+                <View style={ms.headerIconWrap}>
+                  <Ionicons
+                    name={editItem ? 'create-outline' : 'add-circle-outline'}
+                    size={18} color={G.g3} />
+                </View>
                 <Text style={ms.title}>{editItem ? 'Edit Product' : 'New Product'}</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={ms.closeBtn}>
@@ -362,6 +318,9 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               nestedScrollEnabled={true}>
+
+              {/* ── Basic info ── */}
+              <Text style={ms.sectionLabel}>Product Info</Text>
 
               <View style={ms.field}>
                 <Text style={ms.label}>
@@ -393,6 +352,10 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                 isOnline={isOnline}
               />
 
+              {/* ── Pricing ── */}
+              <View style={ms.sectionDivider} />
+              <Text style={ms.sectionLabel}>Pricing</Text>
+
               <View style={ms.row2}>
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>
@@ -416,6 +379,10 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                     keyboardType="decimal-pad" />
                 </View>
               </View>
+
+              {/* ── Stock ── */}
+              <View style={ms.sectionDivider} />
+              <Text style={ms.sectionLabel}>Stock</Text>
 
               <View style={ms.row2}>
                 <View style={[ms.field, { flex: 1 }]}>
@@ -441,8 +408,11 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                 </View>
               </View>
 
+              {/* ── Category ── */}
+              <View style={ms.sectionDivider} />
+              <Text style={ms.sectionLabel}>Category</Text>
+
               <View style={ms.field}>
-                <Text style={ms.label}>Category</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={ms.catRow}>
                     {CATEGORIES.filter(c => c !== 'All').map(c => (
@@ -450,7 +420,10 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                         key={c}
                         onPress={() => set('category', c)}
                         style={[ms.catChip, form.category === c && ms.catChipActive]}>
-
+                        <Ionicons
+                          name={CATEGORY_ICONS[c] || 'cube-outline'}
+                          size={13}
+                          color={form.category === c ? '#fff' : G.muted} />
                         <Text style={[ms.catChipText, form.category === c && ms.catChipTextActive]}>
                           {c}
                         </Text>
@@ -463,21 +436,21 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
               <View style={{ height: 24 }} />
             </ScrollView>
 
-          <SafeAreaView style={{flex:1}}>
-            <View style={ms.footer}>
-              <TouchableOpacity onPress={onClose} style={ms.cancelBtn}>
-                <Text style={ms.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
-                <View style={ms.saveBtnInner}>
-                  <Ionicons
-                    name={editItem ? 'checkmark-outline' : 'save-outline'}
-                    size={16} color={G.white} />
-                  <Text style={ms.saveText}>{editItem ? 'Update' : 'Save Product'}</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-            </SafeAreaView>
+
+              <View style={ms.footer}>
+                <TouchableOpacity onPress={onClose} style={ms.cancelBtn}>
+                  <Text style={ms.cancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
+                  <View style={ms.saveBtnInner}>
+                    <Ionicons
+                      name={editItem ? 'checkmark-outline' : 'save-outline'}
+                      size={16} color={G.white} />
+                    <Text style={ms.saveText}>{editItem ? 'Update' : 'Save Product'}</Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+  
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -488,7 +461,7 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
 // ── Product Row ────────────────────────────────────────────────────────────────
 const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
   const low = item.low || 5;
-  const barColor = item.stock <= 0 ? G.red
+  const barColor = item.stock <= 0   ? G.red
     : item.stock <= low ? '#F59E0B' : G.g3;
 
   return (
@@ -497,7 +470,7 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
         {item.supplierLogo ? (
           <Image
             source={{ uri: item.supplierLogo }}
-            style={{ width: 28, height: 28, borderRadius: 6 }}
+            style={{ width: 28, height: 28, borderRadius: 7 }}
             resizeMode="contain"
           />
         ) : (
@@ -507,6 +480,7 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
             color={G.g3} />
         )}
       </View>
+
       <View style={s.rowMain}>
         <Text style={s.rowName} numberOfLines={1}>{item.name}</Text>
         <Text style={s.rowMeta} numberOfLines={1}>
@@ -515,6 +489,7 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
         <MiniBar value={Math.max(item.stock, 0)} max={Math.max(low * 3, 1)} color={barColor} />
         <Text style={s.rowStock}>{item.stock} units</Text>
       </View>
+
       <View style={s.rowRight}>
         <Text style={s.rowPrice}>₱{item.price}</Text>
         <Badge label={getStatus(item.stock, low)} />
@@ -523,13 +498,13 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
             onPress={() => onEdit(item)}
             style={s.actionBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Ionicons name="create-outline" size={18} color={G.g3} />
+            <Ionicons name="create-outline" size={16} color={G.g3} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => onDelete(item)}
             style={s.actionBtn}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Ionicons name="trash-outline" size={18} color={G.red} />
+            <Ionicons name="trash-outline" size={16} color={G.red} />
           </TouchableOpacity>
         </View>
       </View>
@@ -736,9 +711,10 @@ export default function InventoryScreen() {
 
         <PageTitle title="Inventory" subtitle="Manage your tindahan's products" />
 
+        {/* ── Sync banners ── */}
         {!isOnline ? (
           <View style={s.offlineBanner}>
-            <Ionicons name="cloud-offline-outline" size={14} color="#92400E" />
+            <Ionicons name="cloud-offline-outline" size={15} color="#92400E" />
             <Text style={s.offlineText}>
               {'Offline · '}
               {pendingCount > 0
@@ -758,62 +734,86 @@ export default function InventoryScreen() {
           </View>
         ) : null}
 
+        {/* ── Summary pills ── */}
         <View style={s.pills}>
           {[
-            { label: 'In Stock',  count: counts.inStock,  bg: G.g7,      text: G.g2      },
-            { label: 'Low Stock', count: counts.lowStock, bg: '#FFFBEB',  text: '#92400E' },
-            { label: 'Out',       count: counts.outStock, bg: '#FEF2F2',  text: '#991B1B' },
+            { label: 'In Stock',  count: counts.inStock,  colors: ['#1A5C52', '#2A9D8F'], shadow: '#1B3A45' },
+            { label: 'Low Stock', count: counts.lowStock, colors: ['#B45309', '#F59E0B'], shadow: '#92400E' },
+            { label: 'Out',       count: counts.outStock, colors: ['#991B1B', '#EF4444'], shadow: '#7F1D1D' },
           ].map(p => (
-            <View key={p.label} style={[s.pill, { backgroundColor: p.bg }]}>
-              <Text style={[s.pillCount, { color: p.text }]}>{p.count}</Text>
-              <Text style={[s.pillLabel, { color: p.text }]}>{p.label}</Text>
+            <View key={p.label} style={[s.pill, { shadowColor: p.shadow }]}>
+              <LinearGradient colors={p.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+                <View style={s.pillInner}>
+                  <Text style={s.pillCount}>{p.count}</Text>
+                  <View style={s.pillDivider} />
+                  <Text style={s.pillLabel}>{p.label}</Text>
+                </View>
+              </LinearGradient>
             </View>
           ))}
         </View>
 
+        {/* ── Search bar ── */}
         <View style={s.searchBar}>
-          <Ionicons name="search-outline" size={16} style={{ marginRight: SPACING.sm }} />
+          <Ionicons name="search-outline" size={16} color={G.muted} />
           <TextInput
             style={s.searchInput}
             placeholder="Search products…"
+            placeholderTextColor={G.gray}
             value={search}
             onChangeText={setSearch} />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close-circle" size={16} color={G.g5} />
+              <Ionicons name="close-circle" size={16} color={G.gray} />
             </TouchableOpacity>
           )}
         </View>
 
+        {/* ── Category chips ── */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.catScroll}>
           {CATEGORIES.map(c => (
             <TouchableOpacity
               key={c}
               onPress={() => setCat(c)}
               style={[s.catChip, cat === c && s.catChipActive]}>
-          
+              <Ionicons
+                name={c === 'All' ? ALL_ICON : (CATEGORY_ICONS[c] || 'cube-outline')}
+                size={13}
+                color={cat === c ? '#fff' : G.muted} />
               <Text style={[s.catText, cat === c && s.catTextActive]}>{c}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
+        {/* ── Product list ── */}
         {firstLoad ? <SkeletonList /> : (
           <View style={s.listCard}>
             <View style={s.listHeader}>
-              <Text style={s.listTitle}>
-                {`${filtered.length} product${filtered.length !== 1 ? 's' : ''}${cat !== 'All' ? ` in ${cat}` : ''}`}
-              </Text>
+              <View style={s.listHeaderLeft}>
+                <View style={s.listHeaderDot} />
+                <Text style={s.listTitle}>
+                  {`${filtered.length} product${filtered.length !== 1 ? 's' : ''}${cat !== 'All' ? ` in ${cat}` : ''}`}
+                </Text>
+              </View>
               <View style={s.listSubRow}>
-                <Ionicons name="arrow-down-outline" size={11} color={G.g5} />
+                <Ionicons name="arrow-down-outline" size={11} color={G.gray} />
                 <Text style={s.listSub}>Pull to sync</Text>
               </View>
             </View>
 
             {filtered.length === 0 ? (
               <View style={s.empty}>
-                <Ionicons
-                  name={products.length === 0 ? 'cube-outline' : 'search-outline'}
-                  size={52} color={G.g6} style={{ marginBottom: SPACING.md }} />
+                <View style={{
+                  width: 72, height: 72, borderRadius: 22,
+                  backgroundColor: G.g7,
+                  alignItems: 'center', justifyContent: 'center',
+                  marginBottom: 16,
+                  borderWidth: 1.5, borderColor: 'rgba(42,157,143,0.10)',
+                }}>
+                  <Ionicons
+                    name={products.length === 0 ? 'cube-outline' : 'search-outline'}
+                    size={34} color={G.gray} />
+                </View>
                 <Text style={s.emptyTitle}>
                   {products.length === 0 ? 'No products yet' : 'No results found'}
                 </Text>
@@ -841,6 +841,7 @@ export default function InventoryScreen() {
         )}
       </ScrollView>
 
+      {/* ── FAB ── */}
       <TouchableOpacity style={s.fab} onPress={() => setModal(true)} activeOpacity={0.85}>
         <Ionicons name="add" size={30} color={G.white} />
       </TouchableOpacity>
