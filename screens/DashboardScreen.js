@@ -190,8 +190,7 @@ export default function DashboardScreen({ onNavigate }) {
         <View>
           <Text style={s.greetSub}>{greeting()}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={s.greetName}>{firstName}</Text>
-            <Ionicons name="hand-right-outline" size={22} color={C.g3} />
+            <Text style={s.greetName}>{firstName} </Text>
           </View>
         </View>
         <View style={s.datePill}>
@@ -203,7 +202,7 @@ export default function DashboardScreen({ onNavigate }) {
 
       {/* ── Hero card ── */}
       <View style={s.hero}>
-        <LinearGradient colors={[C.g3, C.g4, C.g5]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <LinearGradient colors={[C.g3, C.g2, C.g2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
           <View style={s.heroInner}>
             <View style={{ flex: 1 }}>
               <Text style={s.heroLabel}>Today's Revenue</Text>

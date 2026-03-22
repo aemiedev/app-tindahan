@@ -193,7 +193,7 @@ export const ms = StyleSheet.create({
     borderRadius: RADIUS.full, borderWidth: 1.5,
     borderColor: G.g6, backgroundColor: G.white,
   },
-  payChipActive: { backgroundColor: '#63c522', borderColor: G.g3, color: G.white },
+  payChipActive: { backgroundColor: G.g2, borderColor: G.g1, color: G.white },
   payIcon:       { fontSize: 14 },
   payText:       { fontSize: FONTS.sizes.sm, fontWeight: '600', color: G.muted },
   payTextActive: { color: G.white },

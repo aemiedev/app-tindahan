@@ -1,30 +1,32 @@
 
 export const G = {
-  g1:    '#4d9b19',
-  g2:    '#166534',
-  g3:    '#16A34A',
-  g4:    '#22C55E',
-  g5:    '#4ADE80',
-  g6:    '#63c5227a',
-  g7:    '#F0FDF4',
+
+  g1:    '#1B3A45',   // deep steel blue     
+  g2:    '#264653',   // rich steel blue   
+  g3:    '#2A9D8F',   // seafoam green      
+  g4:    '#1F7568',   // deep seafoam    
+  g5:    '#B7E4DC',   // light seafoam tint 
+  g6:    '#EDF7F5',   // soft mint surface
+  g7:    '#FAFAF8',   // warm ivory white    
   white: '#FFFFFF',
-  text:  '#052E16',
-  muted: '#464646',
-  sep:   '#DCFCE7',
+  text:  '#1A2E35',   // deep blue-black     
+  muted: '#4A6572',   // muted steel        
+  gray:  '#8E9EAB',   // cool gray
+  sep:   '#DFF0ED', 
+
   gray:  '#6B7280',
   red:   '#EF4444',
   redBg: '#FEF2F2',
 };
 
 export const C = {
-  // Greens
-  g1:       '#0A4A2A',   // darkest
-  g2:       '#166534',   // deep
-  g3:       '#16A34A',   // vivid mid
-  g4:       '#63c522',   // energetic
-  g5:       '#4ADE80',   // bright
-  g6:       '#BBF7D0',   // pale mint
-  g7:       '#F0FDF4',   // near white green
+ g1:    '#1B3A45',   // deep steel blue     
+  g2:    '#264653',   // rich steel blue   
+  g3:    '#2A9D8F',   // seafoam green      
+  g4:    '#1F7568',   // deep seafoam    
+  g5:    '#B7E4DC',   // light seafoam tint 
+  g6:    '#EDF7F5',   // soft mint surface
+  g7:    '#FAFAF8',   // warm ivory white  
 
   white:    '#FFFFFF',
   red:      '#EF4444',
@@ -38,7 +40,7 @@ export const C = {
 // Gradient presets
 export const GR = {
   hero:   [C.g1, C.g2, C.g3],
-  card:   [C.g2, C.g3],
+  card:   [C.g2, C.g1],
   light:  [C.g4, C.g5],
   mint:   [C.g6, C.white],
   stat:   [C.g2, C.g3, C.g4],

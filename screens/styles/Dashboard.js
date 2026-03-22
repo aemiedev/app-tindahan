@@ -2,31 +2,28 @@ import { StyleSheet } from 'react-native';
 import { FONTS, RADIUS, SPACING } from '../../theme';
 
 export const C = {
-  // Greens
-  g1:       '#0A4A2A',   // darkest
-  g2:       '#166534',   // deep
-  g3:       '#16A34A',   // vivid mid
-  g4:       '#63c522',   // energetic
-  g5:       '#4ADE80',   // bright
-  g6:       '#BBF7D0',   // pale mint
-  g7:       '#F0FDF4',   // near white green
+g1:    '#1B3A45',   // deep steel blue     → primary dark
+  g2:    '#264653',   // rich steel blue     → secondary / gradient
+  g3:    '#2A9D8F',   // seafoam green       → active / accent ✅
+  g4:    '#1F7568',   // deep seafoam        → supporting accent
+  g5:    '#B7E4DC',   // light seafoam tint  → subtle highlights
+  g6:    '#EDF7F5',   // soft mint surface   → card backgrounds
+  g7:    '#FAFAF8',   // warm ivory white    → screen background
+  white: '#FFFFFF',
+  text:  '#1A2E35',   // deep blue-black     → primary text
+  muted: '#4A6572',   // muted steel         → secondary text
+  gray:  '#8E9EAB',   // cool gray
+  sep:   '#DFF0ED',
 
-  white:    '#FFFFFF',
-  red:      '#EF4444',
-  redBg:    '#FEF2F2',
-  text:     '#052E16',
-  subtext:  '#166534',
-  muted:    '#4ADE80',
-  sep:      'rgba(255,255,255,0.25)',
 };
 
 // Gradient presets
 export const G = {
-  hero:   [C.g1, C.g2, C.g3],
+  hero:   [C.g1, C.g2, C.g2],
   card:   [C.g2, C.g3],
   light:  [C.g4, C.g5],
   mint:   [C.g6, C.white],
-  stat:   [C.g2, C.g3, C.g4],
+  stat:   [C.g2, C.g2, C.g3],
   badge:  [C.g3, C.g4],
 };
 

@@ -15,20 +15,20 @@ import SuppliersScreen from './screens/SuppliersScreen';
 // import ReportsScreen from './screens/ReportsScreen';
 import { LinearGradient } from 'expo-linear-gradient';
 
-// ── Green palette ──────────────────────────────────────────────────────────────
+// ── Ivory & Seafoam palette ────────────────────────────────────────────────────
 const G = {
-  g1:    '#4d9b19',
-  g2:    '#166534',
-  g3:    '#63c522',
-  g4:    '#22C55E',
-  g5:    '#4ADE80',
-  g6:    '#BBF7D0',
-  g7:    '#F0FDF4',
+  g1:    '#1B3A45',   // deep steel blue     → primary dark
+  g2:    '#264653',   // rich steel blue     → secondary / gradient
+  g3:    '#2A9D8F',   // seafoam green       → active / accent ✅
+  g4:    '#1F7568',   // deep seafoam        → supporting accent
+  g5:    '#B7E4DC',   // light seafoam tint  → subtle highlights
+  g6:    '#EDF7F5',   // soft mint surface   → card backgrounds
+  g7:    '#FAFAF8',   // warm ivory white    → screen background
   white: '#FFFFFF',
-  text:  '#052E16',
-  muted: '#166534',
-  gray:  '#6B7280',
-  sep:   '#E5E5EA',
+  text:  '#1A2E35',   // deep blue-black     → primary text
+  muted: '#4A6572',   // muted steel         → secondary text
+  gray:  '#8E9EAB',   // cool gray
+  sep:   '#DFF0ED',   // seafoam separator
 };
 
 const TABS = [
@@ -56,7 +56,7 @@ function AppHeader({ user, onLogout }) {
     <View style={h.bar}>
       <View style={h.right}>
         <TouchableOpacity onPress={confirmLogout} activeOpacity={0.8}>
-          <LinearGradient colors={[G.g2, G.g3]} style={h.avatar}>
+          <LinearGradient colors={[G.g1, G.g2]} style={h.avatar}>
             <Text style={h.avatarText}>
               {user?.displayName ? user.displayName[0].toUpperCase() : user?.email?.[0].toUpperCase() || '?'}
             </Text>
@@ -98,7 +98,7 @@ function TabBar({ active, onSelect }) {
 // ── Loading screen ─────────────────────────────────────────────────────────────
 function LoadingScreen() {
   return (
-    <LinearGradient colors={[ G.g3, G.g1, G.g2]} style={a.loading}>
+    <LinearGradient colors={[G.g1, G.g2, G.g3]} style={a.loading}>
       <LinearGradient colors={[G.g3, G.g4]} style={a.loadingLogo}>
         <Text style={{ fontSize: 44 }}>🛍️</Text>
       </LinearGradient>
@@ -122,7 +122,7 @@ function MainApp() {
 
   return (
     <SafeAreaView style={a.root}>
-      <StatusBar barStyle="dark-content" backgroundColor={G.white} />
+      <StatusBar barStyle="dark-content" backgroundColor={G.g7} />
       <AppHeader user={user} onLogout={logout} />
       <KeyboardAvoidingView
         style={a.content}
@@ -153,8 +153,8 @@ function App() {
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
 const a = StyleSheet.create({
-  root:    { flex: 1, backgroundColor: G.white },
-  content: { flex: 1},
+  root:    { flex: 1, backgroundColor: G.g7 },
+  content: { flex: 1 },
 
   loading: {
     flex: 1,
@@ -177,9 +177,9 @@ const h = StyleSheet.create({
   bar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end',
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md,
-    backgroundColor: G.white,
-    shadowColor: G.g1,
-    shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, elevation: 3,
+    backgroundColor: G.g7,
+    shadowColor: G.g2,
+    shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, elevation: 3,
   },
   right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   avatar: {
@@ -192,11 +192,11 @@ const h = StyleSheet.create({
 const tb = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: G.white,
-    borderTopWidth: 1, borderTopColor: G.white,
+    backgroundColor: G.g7,
+    borderTopWidth: 1, borderTopColor: G.sep,
     paddingBottom: Platform.OS === 'ios' ? 16 : 8,
     paddingTop: 8, paddingHorizontal: 4,
-    shadowColor: G.g1,
+    shadowColor: G.g2,
     shadowOffset: { width: 0, height: -1 }, shadowOpacity: 0.06, elevation: 8,
   },
   tab:      { flex: 1, alignItems: 'center' },
