@@ -48,12 +48,26 @@ const isToday    = (val) => toDate(val).toDateString() === new Date().toDateStri
 const isThisWeek = (val) => (new Date() - toDate(val)) / 86400000 <= 7;
 const formatTime = (val) =>
   toDate(val).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
-const greeting = () => {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
-};
+// ── Time-based greeting ────────────────────────────────────────────────────────
+const TIME_SLOTS = [
+  { range: [0,  4],  greeting: (n) => `Still up, ${n}?`,       saleTip: 'Late-night restocking mode activated.'           },
+  { range: [4,  6],  greeting: (n) => `Early bird, ${n}!`,     saleTip: 'First sales of the day hit different.'          },
+  { range: [6,  9],  greeting: (n) => `Good morning, ${n}!`,   saleTip: 'Morning rush — stock your bestsellers up front.' },
+  { range: [9,  11], greeting: (n) => `Good morning, ${n}!`,   saleTip: 'Steady flow time. Keep the counters clean.'      },
+  { range: [11, 13], greeting: (n) => `Almost lunch, ${n}!`,   saleTip: 'Peak hour soon! Snacks & drinks move fast.'     },
+  { range: [13, 15], greeting: (n) => `Good afternoon, ${n}!`, saleTip: 'Good time to recount inventory.'                 },
+  { range: [15, 17], greeting: (n) => `Golden hour glow, ${n}!`, saleTip: 'After-school crowd coming! Top up the snacks.' },
+  { range: [17, 19], greeting: (n) => `Good evening, ${n}!`,     saleTip: 'Commuters stopping by, essentials sell fast.'   },
+  { range: [19, 21], greeting: (n) => `Good evening, ${n}!`,     saleTip: 'Ulam & canned goods peak now!'                   },
+  { range: [21, 23], greeting: (n) => `Winding down, ${n}?`,    saleTip: "Great time to tally today's sales."              },
+  { range: [23, 24], greeting: (n) => `Almost midnight, ${n}!`,  saleTip: 'Log everything before you close up.'             },
+];
+
+const getTimeSlot  = ()     => { const h = new Date().getHours(); return TIME_SLOTS.find(({ range }) => h >= range[0] && h < range[1]) || TIME_SLOTS[0]; };
+const greeting     = (name) => getTimeSlot().greeting(name);
+const saleTip      = ()     => getTimeSlot().saleTip;
+
+// ── Formatters ─────────────────────────────────────────────────────────────────
 const fmt = (n) => {
   if (n >= 1_000_000) return `₱${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000)     return `₱${(n / 1_000).toFixed(1)}k`;
@@ -61,7 +75,6 @@ const fmt = (n) => {
 };
 const marginPct = (profit, revenue) =>
   revenue > 0 ? `${((profit / revenue) * 100).toFixed(1)}%` : '0%';
-
 // ── Stat card ─────────────────────────────────────────────────────────────────
 function StatCard({ icon, label, value, sub, warn }) {
   return (
@@ -194,20 +207,20 @@ export default function DashboardScreen({ onNavigate }) {
           colors={[C.g4]} tintColor={C.white} />
       }>
 
-      {/* ── Greeting ── */}
-      <View style={s.greeting}>
-        <View>
-          <Text style={s.greetSub}>{greeting()}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={s.greetName}>{firstName} </Text>
-          </View>
-        </View>
-        <View style={s.datePill}>
-          <Text style={s.dateText}>
-            {new Date().toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
-          </Text>
-        </View>
+     {/* ── Greeting ── */}
+    <View style={s.greeting}>
+      <View>
+    <Text style={s.greetSub}>{greeting(firstName)}</Text>
+        <Text style={[s.greetSub, { opacity: 0.6, marginTop: 2, fontSize: 11 }]}>
+          {saleTip()}
+        </Text>
       </View>
+      <View style={s.datePill}>
+        <Text style={s.dateText}>
+          {new Date().toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
+        </Text>
+      </View>
+    </View>
 
       {/* ── Hero card ── */}
       <View style={s.hero}>
