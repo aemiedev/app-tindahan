@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
-  StatusBar, Platform, ActivityIndicator, Alert, KeyboardAvoidingView,
+  StatusBar, Platform, ActivityIndicator, Alert, KeyboardAvoidingView, Image
 } from 'react-native';
 import { registerRootComponent } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,18 +17,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 // ── Ivory & Seafoam palette ────────────────────────────────────────────────────
 const G = {
-  g1:    '#1B3A45',   // deep steel blue     → primary dark
-  g2:    '#264653',   // rich steel blue     → secondary / gradient
-  g3:    '#2A9D8F',   // seafoam green       → active / accent ✅
-  g4:    '#1F7568',   // deep seafoam        → supporting accent
-  g5:    '#B7E4DC',   // light seafoam tint  → subtle highlights
-  g6:    '#EDF7F5',   // soft mint surface   → card backgrounds
-  g7:    '#FAFAF8',   // warm ivory white    → screen background
+  g1:    '#1B3A45',
+  g2:    '#264653',
+  g3:    '#2A9D8F',
+  g4:    '#1F7568',
+  g5:    '#B7E4DC',
+  g6:    '#EDF7F5',
+  g7:    '#FAFAF8',
   white: '#FFFFFF',
-  text:  '#1A2E35',   // deep blue-black     → primary text
-  muted: '#4A6572',   // muted steel         → secondary text
-  gray:  '#8E9EAB',   // cool gray
-  sep:   '#DFF0ED',   // seafoam separator
+  text:  '#1A2E35',
+  muted: '#4A6572',
+  gray:  '#8E9EAB',
+  sep:   '#DFF0ED',
 };
 
 const TABS = [
@@ -36,7 +36,6 @@ const TABS = [
   { id: 'inventory',  label: 'Inventory', icon: 'calendar-outline',    iconActive: 'calendar'    },
   { id: 'sales',      label: 'Sales',     icon: 'trending-up-outline', iconActive: 'trending-up' },
   { id: 'suppliers',  label: 'Suppliers', icon: 'car-outline',         iconActive: 'car'         },
-  // { id: 'reports',    label: 'Reports',   icon: 'bar-chart-outline',   iconActive: 'bar-chart'   },
 ];
 
 // ── Header ─────────────────────────────────────────────────────────────────────
@@ -54,6 +53,15 @@ function AppHeader({ user, onLogout }) {
 
   return (
     <View style={h.bar}>
+      {/* ── Logo + Name ── */}
+      <View style={h.brand}>
+          <Image
+            source={require('./screens/assets/adaptive-icon.png')}
+            style={h.logo}
+          />
+        <Text style={h.appName}>Tindahero</Text>
+      </View>
+
       <View style={h.right}>
         <TouchableOpacity onPress={confirmLogout} activeOpacity={0.8}>
           <LinearGradient colors={[G.g1, G.g2]} style={h.avatar}>
@@ -99,9 +107,13 @@ function TabBar({ active, onSelect }) {
 function LoadingScreen() {
   return (
     <LinearGradient colors={[G.g1, G.g2, G.g3]} style={a.loading}>
-      <LinearGradient colors={[G.g3, G.g4]} style={a.loadingLogo}>
-        <Text style={{ fontSize: 44 }}>🛍️</Text>
-      </LinearGradient>
+      <View style={a.loadingLogo}>
+        <Image
+          source={require('./screens/assets/adaptive-icon.png')}
+          style={{ width: 90, height: 90 }}
+        />
+      </View>
+      <Text style={{ paddingTop: 10, color: G.white, fontWeight: '700' }}>Tindahero</Text>
       <ActivityIndicator color={G.white} size="large" style={{ marginTop: 24 }} />
       <Text style={a.loadingText}>Loading...</Text>
     </LinearGradient>
@@ -155,17 +167,14 @@ function App() {
 const a = StyleSheet.create({
   root:    { flex: 1, backgroundColor: G.g7 },
   content: { flex: 1 },
-
-  loading: {
-    flex: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingLogo: {
-    width: 90, height: 90, borderRadius: 24,
+    width: 100, height: 100, borderRadius: 20,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: G.g1,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.35, shadowRadius: 16, elevation: 10,
+    backgroundColor: '#ece5e5',
   },
   loadingText: {
     marginTop: 12, fontSize: FONTS.sizes.sm,
@@ -175,17 +184,17 @@ const a = StyleSheet.create({
 
 const h = StyleSheet.create({
   bar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', // ← was flex-end
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md,
     backgroundColor: G.g7,
     shadowColor: G.g2,
     shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, elevation: 3,
   },
-  right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  avatar: {
-    width: 34, height: 34, borderRadius: 17,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  brand:   { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logo:    { width: 35, height: 35 },
+  appName: { fontSize: FONTS.sizes.lg, fontWeight: '900', color: G.text, letterSpacing: 0.2 },
+  right:   { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  avatar:  { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: FONTS.sizes.sm, fontWeight: '800', color: G.white },
 });
 

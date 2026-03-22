@@ -3,18 +3,23 @@
     "name": "TindaHero",
     "slug": "tindahero",
     "version": "1.0.0",
+    "icon": "./screens/assets/icon.png",  
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./screens/assets/adaptive-icon.png",
+      "resizeMode": "contain"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.tindahero.app"
     },
     "android": {
-      "package": "com.tindahero.app",
+      "package": "com.tindahero.app",     
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#F59E0B"
+       "foregroundImage": "./screens/assets/adaptive-icon.png"
       }
     },
     "plugins": [
