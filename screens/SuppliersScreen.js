@@ -841,21 +841,6 @@ export default function SuppliersScreen() {
           </View>
         )}
 
-        {/* Summary pills */}
-        <View style={s.pills}>
-          <View style={[s.pill, { backgroundColor: G.g7 }]}>
-            <Text style={[s.pillCount, { color: G.g2 }]}>{activeCount}</Text>
-            <Text style={[s.pillLabel, { color: G.g2 }]}>Active</Text>
-          </View>
-          <View style={[s.pill, { backgroundColor: '#FEF2F2' }]}>
-            <Text style={[s.pillCount, { color: '#991B1B' }]}>{inactiveCount}</Text>
-            <Text style={[s.pillLabel, { color: '#991B1B' }]}>Inactive</Text>
-          </View>
-          <View style={[s.pill, { backgroundColor: G.g6 }]}>
-            <Text style={[s.pillCount, { color: G.g2 }]}>{suppliers.length}</Text>
-            <Text style={[s.pillLabel, { color: G.g2 }]}>Total</Text>
-          </View>
-        </View>
 
         {/* Search */}
         <View style={s.searchBar}>

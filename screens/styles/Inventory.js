@@ -153,7 +153,7 @@ export const s = StyleSheet.create({
   fab: {
     position: 'absolute', bottom: 90, right: SPACING.lg,
     width: 58, height: 58, borderRadius: 29,
-    backgroundColor: G.g2,
+    backgroundColor: G.g3,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: G.g1,
     shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.45, shadowRadius: 12, elevation: 10,
@@ -263,7 +263,7 @@ export const ms = StyleSheet.create({
   cancelText: { fontSize: FONTS.sizes.base, fontWeight: '700', color: G.muted },
 
   saveBtn: {
-    flex: 2, backgroundColor: G.g2,
+    flex: 2, backgroundColor: G.g3,
     borderRadius: 16, paddingVertical: 13, alignItems: 'center',
     shadowColor: G.g1,
     shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.30, shadowRadius: 8, elevation: 6,
