@@ -55,7 +55,7 @@ export const s = StyleSheet.create({
   },
   catChipActive: { backgroundColor: G.g3, borderColor: G.g3 },
   catChipEmoji:  { fontSize: 12 },
-  catText:       { fontSize: FONTS.sizes.sm, fontWeight: '600', color: G.muted },
+  catText:       { fontSize: FONTS.sizes.sm, fontWeight: '600' },
   catTextActive: { color: G.white },
 
   // ── List card ──────────────────────────────────────────────────────────────

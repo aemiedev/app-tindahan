@@ -12,14 +12,14 @@ import DashboardScreen from './screens/DashboardScreen';
 import InventoryScreen from './screens/InventoryScreen';
 import SalesScreen from './screens/SalesScreen';
 import SuppliersScreen from './screens/SuppliersScreen';
-import ReportsScreen from './screens/ReportsScreen';
+// import ReportsScreen from './screens/ReportsScreen';
 import { LinearGradient } from 'expo-linear-gradient';
 
 // ── Green palette ──────────────────────────────────────────────────────────────
 const G = {
-  g1:    '#0A4A2A',
+  g1:    '#4d9b19',
   g2:    '#166534',
-  g3:    '#16A34A',
+  g3:    '#63c522',
   g4:    '#22C55E',
   g5:    '#4ADE80',
   g6:    '#BBF7D0',
@@ -36,7 +36,7 @@ const TABS = [
   { id: 'inventory',  label: 'Inventory', icon: 'calendar-outline',    iconActive: 'calendar'    },
   { id: 'sales',      label: 'Sales',     icon: 'trending-up-outline', iconActive: 'trending-up' },
   { id: 'suppliers',  label: 'Suppliers', icon: 'car-outline',         iconActive: 'car'         },
-  { id: 'reports',    label: 'Reports',   icon: 'bar-chart-outline',   iconActive: 'bar-chart'   },
+  // { id: 'reports',    label: 'Reports',   icon: 'bar-chart-outline',   iconActive: 'bar-chart'   },
 ];
 
 // ── Header ─────────────────────────────────────────────────────────────────────
@@ -98,12 +98,12 @@ function TabBar({ active, onSelect }) {
 // ── Loading screen ─────────────────────────────────────────────────────────────
 function LoadingScreen() {
   return (
-    <LinearGradient colors={[G.g1, G.g2, G.g3]} style={a.loading}>
+    <LinearGradient colors={[ G.g3, G.g1, G.g2]} style={a.loading}>
       <LinearGradient colors={[G.g3, G.g4]} style={a.loadingLogo}>
         <Text style={{ fontSize: 44 }}>🛍️</Text>
       </LinearGradient>
-      <ActivityIndicator color={G.g5} size="large" style={{ marginTop: 24 }} />
-      <Text style={a.loadingText}>Loading your tindahan…</Text>
+      <ActivityIndicator color={G.white} size="large" style={{ marginTop: 24 }} />
+      <Text style={a.loadingText}>Loading...</Text>
     </LinearGradient>
   );
 }
@@ -118,7 +118,6 @@ function MainApp() {
     inventory: <InventoryScreen />,
     sales:     <SalesScreen />,
     suppliers: <SuppliersScreen />,
-    reports:   <ReportsScreen />,
   };
 
   return (
@@ -170,7 +169,7 @@ const a = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12, fontSize: FONTS.sizes.sm,
-    color: G.g5, fontWeight: '600',
+    color: G.white, fontWeight: '600',
   },
 });
 
@@ -194,7 +193,7 @@ const tb = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     backgroundColor: G.white,
-    borderTopWidth: 1, borderTopColor: G.g6,
+    borderTopWidth: 1, borderTopColor: G.white,
     paddingBottom: Platform.OS === 'ios' ? 16 : 8,
     paddingTop: 8, paddingHorizontal: 4,
     shadowColor: G.g1,

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   View, Text, ScrollView, TouchableOpacity,
   TextInput, Modal, Alert, ActivityIndicator, RefreshControl,
-  KeyboardAvoidingView, Platform, FlatList, Image,
+  KeyboardAvoidingView, Platform, FlatList, Image, SafeAreaView
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
@@ -303,6 +303,8 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
             )}
 
             {step === 2 && (
+
+              <SafeAreaView style={{flex:1}}>
               <View style={ms.footer}>
                 <TouchableOpacity onPress={onClose} style={ms.cancelBtn}>
                   <Text style={ms.cancelText}>Cancel</Text>
@@ -311,6 +313,7 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   <Text style={ms.saveText}>{`Confirm Sale = ₱${total.toFixed(2)}`}</Text>
                 </TouchableOpacity>
               </View>
+              </SafeAreaView>
             )}
           </View>
         </View>

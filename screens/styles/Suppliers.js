@@ -171,7 +171,7 @@ export const dt = StyleSheet.create({
 // ── Form modal styles ─────────────────────────────────────────────────────────
 export const ms = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  sheet:   { backgroundColor: G.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%' },
+  sheet:   {  flex: 1, backgroundColor: G.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%' },
   handle:  { width: 40, height: 4, backgroundColor: G.sep, borderRadius: 2, alignSelf: 'center', marginTop: 10 },
 
   header: {
@@ -184,13 +184,16 @@ export const ms = StyleSheet.create({
   closeBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: G.g7, alignItems: 'center', justifyContent: 'center' },
   closeX:   { fontSize: FONTS.sizes.sm, color: G.muted },
 
-  body:  { padding: SPACING.xl },
+  body: {
+    padding: SPACING.xl,
+    paddingBottom: SPACING.lg, 
+  },
   field: { marginBottom: SPACING.md },
   label: { fontSize: FONTS.sizes.sm, fontWeight: '600', marginBottom: 6 },
   req:   { color: G.red },
 
   input: {
-    borderWidth: 0.8, borderColor: G.g1, borderRadius: RADIUS.lg,
+    borderWidth: 0.8, borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
     fontSize: FONTS.sizes.base
   },
@@ -202,10 +205,13 @@ export const ms = StyleSheet.create({
   chipText:        { fontSize: FONTS.sizes.sm, fontWeight: '600', color: G.muted },
   chipTextActive:  { color: G.white },
 
-  footer: {
-    flexDirection: 'row', gap: SPACING.md, padding: SPACING.xl,
-    borderTopWidth: 1, borderTopColor: G.sep,
-  },
+footer: {
+  flexDirection: 'row', gap: SPACING.md,
+  paddingHorizontal: SPACING.xl,
+  paddingTop: SPACING.lg,
+  paddingBottom: SPACING.xl,      
+  borderTopWidth: 1, borderTopColor: G.sep,
+},
   cancelBtn:  { flex: 1, borderWidth: 1, borderColor: G.gray, borderRadius: RADIUS.lg, paddingVertical: SPACING.md, alignItems: 'center' },
   cancelText: { fontSize: FONTS.sizes.base, fontWeight: '600', color: G.muted },
   saveBtn:    {

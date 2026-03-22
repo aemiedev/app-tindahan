@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   View, Text, ScrollView, TouchableOpacity,
   TextInput, Modal, Alert, ActivityIndicator, RefreshControl,
-  KeyboardAvoidingView, Platform, Image,
+  KeyboardAvoidingView, Platform, Image, SafeAreaView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
@@ -450,10 +450,7 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                         key={c}
                         onPress={() => set('category', c)}
                         style={[ms.catChip, form.category === c && ms.catChipActive]}>
-                        <Ionicons
-                          name={CATEGORY_ICONS[c]}
-                          size={15}
-                          color={form.category === c ? G.g3 : G.muted} />
+
                         <Text style={[ms.catChipText, form.category === c && ms.catChipTextActive]}>
                           {c}
                         </Text>
@@ -466,6 +463,7 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
               <View style={{ height: 24 }} />
             </ScrollView>
 
+          <SafeAreaView style={{flex:1}}>
             <View style={ms.footer}>
               <TouchableOpacity onPress={onClose} style={ms.cancelBtn}>
                 <Text style={ms.cancelText}>Cancel</Text>
@@ -479,6 +477,7 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                 </View>
               </TouchableOpacity>
             </View>
+            </SafeAreaView>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -792,12 +791,7 @@ export default function InventoryScreen() {
               key={c}
               onPress={() => setCat(c)}
               style={[s.catChip, cat === c && s.catChipActive]}>
-              {c !== 'All' && (
-                <Ionicons
-                  name={CATEGORY_ICONS[c]}
-                  size={13}
-                  color={cat === c ? G.g3 : G.muted} />
-              )}
+          
               <Text style={[s.catText, cat === c && s.catTextActive]}>{c}</Text>
             </TouchableOpacity>
           ))}
