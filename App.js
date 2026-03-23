@@ -13,6 +13,7 @@ import InventoryScreen from './screens/InventoryScreen';
 import SalesScreen from './screens/SalesScreen';
 import SuppliersScreen from './screens/SuppliersScreen';
 // import ReportsScreen from './screens/ReportsScreen';
+
 import { LinearGradient } from 'expo-linear-gradient';
 
 // ── Ivory & Seafoam palette ────────────────────────────────────────────────────

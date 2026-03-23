@@ -69,8 +69,14 @@ const CATEGORY_ICONS = {
   'Others':       'cube-outline',
 };
 
-// Icon shown for the "All" filter chip
 const ALL_ICON = 'grid-outline';
+
+// ── Cache config ───────────────────────────────────────────────────────────────
+// Products cached locally for 7 days after last successful sync.
+// A background sync is triggered automatically if the last sync was > 3 days ago,
+// keeping Firebase in sync well before the 7-day window expires.
+const CACHE_TTL_MS      = 7 * 24 * 60 * 60 * 1000;  // 7 days  → show cached data
+const SYNC_INTERVAL_MS  = 3 * 24 * 60 * 60 * 1000;  // 3 days  → re-sync proactively
 
 const getStatus = (stock, low) => {
   if (stock <= 0)   return 'Out of Stock';
@@ -79,16 +85,69 @@ const getStatus = (stock, low) => {
 };
 
 // ── Storage helpers ────────────────────────────────────────────────────────────
-const PRODUCTS_KEY = (uid) => `tindahero_products_${uid}`;
-const PENDING_KEY  = (uid) => `tindahero_pending_${uid}`;
+const PRODUCTS_KEY   = (uid) => `tindahero_products_${uid}`;
+const PENDING_KEY    = (uid) => `tindahero_pending_${uid}`;
+const CACHE_META_KEY = (uid) => `tindahero_cache_meta_${uid}`;
 
+// Persist product list to AsyncStorage.
 const saveLocal = async (uid, products) => {
   try { await AsyncStorage.setItem(PRODUCTS_KEY(uid), JSON.stringify(products)); } catch {}
 };
-const loadLocal = async (uid) => {
-  try { const d = await AsyncStorage.getItem(PRODUCTS_KEY(uid)); return d ? JSON.parse(d) : []; }
-  catch { return []; }
+
+// Persist cache metadata (timestamps) after a successful Firebase sync.
+const saveCacheMeta = async (uid) => {
+  try {
+    const now = Date.now();
+    await AsyncStorage.setItem(CACHE_META_KEY(uid), JSON.stringify({
+      lastSynced: now,
+      expiresAt:  now + CACHE_TTL_MS,
+    }));
+  } catch {}
 };
+
+const loadCacheMeta = async (uid) => {
+  try {
+    const d = await AsyncStorage.getItem(CACHE_META_KEY(uid));
+    return d ? JSON.parse(d) : null;
+  } catch { return null; }
+};
+
+/**
+ * Loads locally cached products and returns them together with cache health flags.
+ *
+ * Returns:
+ *   products     – array of product objects (empty if cache expired or never written)
+ *   cacheExpired – true when the 7-day window has passed; UI shows a warning
+ *   needsSync    – true when no sync has happened or last sync is > 3 days ago
+ *   lastSynced   – ms timestamp of last successful sync, or null
+ */
+const loadLocal = async (uid) => {
+  try {
+    const raw  = await AsyncStorage.getItem(PRODUCTS_KEY(uid));
+    const meta = await loadCacheMeta(uid);
+    const products = raw ? JSON.parse(raw) : [];
+    const now  = Date.now();
+
+    if (!meta) {
+      // First ever run — no sync has occurred yet.
+      return { products, cacheExpired: false, needsSync: true, lastSynced: null };
+    }
+
+    const cacheExpired = now > meta.expiresAt;   // > 7 days → stale
+    const needsSync    = (now - meta.lastSynced) > SYNC_INTERVAL_MS; // > 3 days
+
+    return {
+      products: cacheExpired ? [] : products,   // don't show 7-day-old data silently
+      cacheExpired,
+      needsSync,
+      lastSynced: meta.lastSynced,
+    };
+  } catch {
+    // AsyncStorage read error — return empty but don't crash.
+    return { products: [], cacheExpired: false, needsSync: true, lastSynced: null };
+  }
+};
+
 const loadPending = async (uid) => {
   try { const d = await AsyncStorage.getItem(PENDING_KEY(uid)); return d ? JSON.parse(d) : []; }
   catch { return []; }
@@ -436,21 +495,20 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
               <View style={{ height: 24 }} />
             </ScrollView>
 
+            <View style={ms.footer}>
+              <TouchableOpacity onPress={onClose} style={ms.cancelBtn}>
+                <Text style={ms.cancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
+                <View style={ms.saveBtnInner}>
+                  <Ionicons
+                    name={editItem ? 'checkmark-outline' : 'save-outline'}
+                    size={16} color={G.white} />
+                  <Text style={ms.saveText}>{editItem ? 'Update' : 'Save Product'}</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
 
-              <View style={ms.footer}>
-                <TouchableOpacity onPress={onClose} style={ms.cancelBtn}>
-                  <Text style={ms.cancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleSave} style={ms.saveBtn}>
-                  <View style={ms.saveBtnInner}>
-                    <Ionicons
-                      name={editItem ? 'checkmark-outline' : 'save-outline'}
-                      size={16} color={G.white} />
-                    <Text style={ms.saveText}>{editItem ? 'Update' : 'Save Product'}</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-  
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -515,15 +573,18 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
 // ── Main Screen ────────────────────────────────────────────────────────────────
 export default function InventoryScreen() {
   const { user } = useAuth();
-  const [products, setProducts]     = useState([]);
-  const [firstLoad, setFirstLoad]   = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [bgSyncing, setBgSyncing]   = useState(false);
-  const [isOnline, setIsOnline]     = useState(true);
-  const [search, setSearch]         = useState('');
-  const [cat, setCat]               = useState('All');
-  const [modal, setModal]           = useState(false);
-  const [editItem, setEditItem]     = useState(null);
+  const [products, setProducts]         = useState([]);
+  const [firstLoad, setFirstLoad]       = useState(true);
+  const [refreshing, setRefreshing]     = useState(false);
+  const [bgSyncing, setBgSyncing]       = useState(false);
+  const [isOnline, setIsOnline]         = useState(true);
+  const [search, setSearch]             = useState('');
+  const [cat, setCat]                   = useState('All');
+  const [modal, setModal]               = useState(false);
+  const [editItem, setEditItem]         = useState(null);
+  // ── NEW: cache health state ──
+  const [cacheExpired, setCacheExpired] = useState(false);
+  const [lastSynced, setLastSynced]     = useState(null);
 
   const productsRef  = useRef(products);
   const isSyncingRef = useRef(false);
@@ -531,6 +592,7 @@ export default function InventoryScreen() {
 
   useEffect(() => { productsRef.current = products; }, [products]);
 
+  // ── Network listener ──────────────────────────────────────────────────────────
   useEffect(() => {
     if (!user) return;
     const unsubscribe = NetInfo.addEventListener(async state => {
@@ -540,6 +602,7 @@ export default function InventoryScreen() {
         const wasOffline = !isOnlineRef.current;
         isOnlineRef.current = true;
         const pending = await loadPending(user.uid);
+        // Sync when coming back online or when there are pending writes.
         if (wasOffline || pending.length > 0) silentCloudSync();
       } else {
         setIsOnline(false);
@@ -549,15 +612,30 @@ export default function InventoryScreen() {
     return () => unsubscribe();
   }, [user]);
 
+  // ── Boot ──────────────────────────────────────────────────────────────────────
   useEffect(() => { if (!user) return; initLoad(); }, [user]);
 
   const initLoad = async () => {
-    const local = await loadLocal(user.uid);
+    // 1. Always paint the screen immediately from the local cache.
+    //    loadLocal now returns cache health metadata so we can decide what to do next.
+    const { products: local, cacheExpired: expired, needsSync, lastSynced: ts } =
+      await loadLocal(user.uid);
+
     setProducts(local);
+    setCacheExpired(expired);
+    setLastSynced(ts);
     setFirstLoad(false);
+
+    // 2. Kick off a cloud sync:
+    //    - Always, if the cache is expired or has never been synced.
+    //    - Proactively, if > 3 days have passed since the last sync (needsSync = true).
+    //    - Otherwise silently in the background for fresh data.
     silentCloudSync();
   };
 
+  // ── Cloud sync ────────────────────────────────────────────────────────────────
+  // On success: merges remote + local-pending, persists to AsyncStorage,
+  // and stamps cache metadata (lastSynced + expiresAt).
   const silentCloudSync = async () => {
     if (isSyncingRef.current) return;
     isSyncingRef.current = true;
@@ -574,10 +652,20 @@ export default function InventoryScreen() {
       ];
       setProducts(merged);
       await saveLocal(user.uid, merged);
+
+      // ── Stamp the cache after every successful sync ──────────────────────────
+      // This resets the 7-day TTL and the 3-day needsSync window.
+      await saveCacheMeta(user.uid);
+      setCacheExpired(false);
+      setLastSynced(Date.now());
+      // ────────────────────────────────────────────────────────────────────────
+
       setIsOnline(true);
       isOnlineRef.current = true;
       await flushPendingQueue();
     } catch {
+      // Sync failed (offline or timeout) — keep whatever is already in state.
+      // The locally cached products are unaffected; they remain visible.
       setIsOnline(false);
       isOnlineRef.current = false;
     } finally {
@@ -586,6 +674,7 @@ export default function InventoryScreen() {
     }
   };
 
+  // ── Flush offline queue ───────────────────────────────────────────────────────
   const flushPendingQueue = async () => {
     const queue = await loadPending(user.uid);
     if (!queue.length) return;
@@ -596,12 +685,12 @@ export default function InventoryScreen() {
           const ref = await withTimeout(
             addDoc(collection(db, 'users', user.uid, 'products'),
               { ...op.data, createdAt: serverTimestamp() }), 5000);
-          const local   = await loadLocal(user.uid);
+          const local   = await loadLocal(user.uid).then(r => r.products);
           const updated = local.map(p => p.id === op.tempId ? { ...p, id: ref.id, pendingSync: false } : p);
           setProducts(updated); await saveLocal(user.uid, updated);
         } else if (op.type === 'update') {
           await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', op.id), { ...op.data }), 5000);
-          const local   = await loadLocal(user.uid);
+          const local   = await loadLocal(user.uid).then(r => r.products);
           const updated = local.map(p => p.id === op.id ? { ...p, pendingSync: false } : p);
           setProducts(updated); await saveLocal(user.uid, updated);
         } else if (op.type === 'delete') {
@@ -613,11 +702,12 @@ export default function InventoryScreen() {
     await savePending(user.uid, failed);
   };
 
+  // ── CRUD helpers ──────────────────────────────────────────────────────────────
   const tryFirestoreAdd = async (tempId, data) => {
     try {
       const ref = await withTimeout(
         addDoc(collection(db, 'users', user.uid, 'products'), { ...data, createdAt: serverTimestamp() }), 5000);
-      const local   = await loadLocal(user.uid);
+      const local   = await loadLocal(user.uid).then(r => r.products);
       const updated = local.map(p => p.id === tempId ? { ...p, id: ref.id, pendingSync: false } : p);
       setProducts(updated); await saveLocal(user.uid, updated);
     } catch {
@@ -630,7 +720,7 @@ export default function InventoryScreen() {
   const tryFirestoreUpdate = async (id, data) => {
     try {
       await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', id), { ...data }), 5000);
-      const local   = await loadLocal(user.uid);
+      const local   = await loadLocal(user.uid).then(r => r.products);
       const updated = local.map(p => p.id === id ? { ...p, pendingSync: false } : p);
       setProducts(updated); await saveLocal(user.uid, updated);
     } catch {
@@ -685,6 +775,7 @@ export default function InventoryScreen() {
   const openEdit   = useCallback((item) => { setEditItem(item); setModal(true); }, []);
   const closeModal = useCallback(() => { setModal(false); setEditItem(null); }, []);
 
+  // ── Derived ───────────────────────────────────────────────────────────────────
   const filtered = useMemo(() =>
     products.filter(p =>
       (cat === 'All' || p.category === cat) &&
@@ -699,6 +790,18 @@ export default function InventoryScreen() {
 
   const pendingCount = useMemo(() => products.filter(p => p.pendingSync).length, [products]);
 
+  // ── Cache age label (e.g. "2 days ago") for the offline banner ───────────────
+  const cacheAgeLabel = useMemo(() => {
+    if (!lastSynced) return null;
+    const diffMs   = Date.now() - lastSynced;
+    const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+    const diffHrs  = Math.floor(diffMs / (60 * 60 * 1000));
+    if (diffDays >= 1) return `${diffDays}d ago`;
+    if (diffHrs  >= 1) return `${diffHrs}h ago`;
+    return 'just now';
+  }, [lastSynced]);
+
+  // ── Render ────────────────────────────────────────────────────────────────────
   return (
     <View>
       <ScrollView
@@ -711,15 +814,25 @@ export default function InventoryScreen() {
 
         <PageTitle title="Inventory" subtitle="Manage your tindahan's products" />
 
-        {/* ── Sync banners ── */}
-        {!isOnline ? (
+        {/* ── Sync / cache banners ─────────────────────────────────────────────── */}
+        {cacheExpired ? (
+          // Cache > 7 days old — data may be stale; nudge user to connect.
+          <View style={[s.offlineBanner, { borderColor: '#991B1B', backgroundColor: '#FEF2F2' }]}>
+            <Ionicons name="warning-outline" size={15} color="#991B1B" />
+            <Text style={[s.offlineText, { color: '#991B1B', flex: 1 }]}>
+              {'Offline cache expired · Connect to refresh your inventory'}
+            </Text>
+          </View>
+        ) : !isOnline ? (
+          // Offline within the 7-day window — safe to show cached data.
           <View style={s.offlineBanner}>
             <Ionicons name="cloud-offline-outline" size={15} color="#92400E" />
             <Text style={s.offlineText}>
-              {'Offline · '}
+              {'Offline'}
+              {cacheAgeLabel ? ` · Synced ${cacheAgeLabel}` : ''}
               {pendingCount > 0
-                ? `${pendingCount} change${pendingCount > 1 ? 's' : ''} will sync when online`
-                : 'Changes saved to device'}
+                ? ` · ${pendingCount} change${pendingCount > 1 ? 's' : ''} pending`
+                : ' · Showing cached data'}
             </Text>
           </View>
         ) : bgSyncing ? (
@@ -730,7 +843,10 @@ export default function InventoryScreen() {
         ) : pendingCount === 0 ? (
           <View style={s.onlineBanner}>
             <Ionicons name="cloud-done-outline" size={14} color={G.g3} />
-            <Text style={s.onlineText}>All changes synced</Text>
+            <Text style={s.onlineText}>
+              {'All changes synced'}
+              {cacheAgeLabel ? ` · ${cacheAgeLabel}` : ''}
+            </Text>
           </View>
         ) : null}
 
@@ -811,14 +927,23 @@ export default function InventoryScreen() {
                   borderWidth: 1.5, borderColor: 'rgba(42,157,143,0.10)',
                 }}>
                   <Ionicons
-                    name={products.length === 0 ? 'cube-outline' : 'search-outline'}
+                    name={
+                      cacheExpired ? 'cloud-offline-outline'
+                      : products.length === 0 ? 'cube-outline'
+                      : 'search-outline'
+                    }
                     size={34} color={G.gray} />
                 </View>
                 <Text style={s.emptyTitle}>
-                  {products.length === 0 ? 'No products yet' : 'No results found'}
+                  {cacheExpired
+                    ? 'Cache expired'
+                    : products.length === 0 ? 'No products yet'
+                    : 'No results found'}
                 </Text>
                 <Text style={s.emptyText}>
-                  {products.length === 0
+                  {cacheExpired
+                    ? 'Connect to the internet to reload your inventory.'
+                    : products.length === 0
                     ? 'Tap + to add your first product!'
                     : 'Try a different search or category.'}
                 </Text>

@@ -44,7 +44,7 @@ export const s = StyleSheet.create({
   greetSub:  { fontSize: 14, fontWeight: '600', color: C.text },
   greetName: { fontSize: 26, fontWeight: '800', marginTop: 2, letterSpacing: -0.5, color: C.text },
   datePill: {
-    backgroundColor: 'rgba(42,157,143,0.10)',
+    backgroundColor: 'rgba(9, 77, 122, 0.1)',
     paddingHorizontal: 14, paddingVertical: 7,
     borderRadius: 22,
     borderWidth: 1.5,
