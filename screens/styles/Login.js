@@ -1,12 +1,27 @@
 import { StyleSheet } from 'react-native';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../theme';
 
+
+// 
+  // g1:    '#1B3A45',   // deep steel blue     
+  // g2:    '#264653',   // rich steel blue   
+  // g3:    '#2A9D8F',   // seafoam green      
+  // g4:    '#1F7568',   // deep seafoam    
+  // g5:    '#B7E4DC',   // light seafoam tint 
+  // g6:    '#EDF7F5',   // soft mint surface
+  // g7:    '#FAFAF8',   // warm ivory white    
+  // white: '#FFFFFF',
+  // text:  '#1A2E35',   // deep blue-black     
+  // muted: '#4A6572',   // muted steel        
+  // gray:  '#8E9EAB',   // cool gray
+  // sep:   '#DFF0ED', 
+
 // ── Green palette (matches Dashboard) ─────────────────────────────────────────
 export const GRADIENT = {
-  hero:   ['#0A4A2A', '#63c522', '#16A34A'],   // deep → vivid green
-  button: ['#166534', '#16A34A', '#63c522'],   // button gradient
-  accent: ['#22C55E', '#4ADE80'],              // soft accent / tab active
-  cardBg: ['#F0FDF4', '#DCFCE7'],              // pale green card background
+  hero:   ['#1B3A45', '#2A9D8F', '#1F7568'],   
+  button: ['#1F7568', '#1B3A45', '#2A9D8F'],   
+  accent: ['#2A9D8F', '#1F7568'],              
+  cardBg: ['#F0FDF4', '#DCFCE7'],            
 };
 
 export const s = StyleSheet.create({
@@ -60,13 +75,13 @@ export const s = StyleSheet.create({
   },
   logoBox: {
     width: 80, height: 80,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.93)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.md,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.4)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     shadowColor: '#0A4A2A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.45,
@@ -94,7 +109,7 @@ export const s = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     marginHorizontal: SPACING.xl,
-    backgroundColor: '#16A34A',
+    backgroundColor: '#1F7568',
     borderRadius: RADIUS.lg,
     padding: 4,
     marginBottom: SPACING.lg,
@@ -203,18 +218,18 @@ export const f = StyleSheet.create({
   },
   input: {
     borderWidth: 1.5,
-    borderColor: '#BBF7D0',
+    borderColor: '#B7E4DC',
     borderRadius: RADIUS.lg,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
     fontSize: FONTS.sizes.base,
-    color: '#052E16',
-    backgroundColor: '#F0FDF4',
+    color: '#1A2E35',
+
   },
   inputFocused: {
-    borderColor: '#16A34A',
+    borderColor: '#264653',
     backgroundColor: '#FFFFFF',
-    shadowColor: '#16A34A',
+    shadowColor: '#264653',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.15,
     shadowRadius: 6,

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, SafeAreaView,
   TextInput, ActivityIndicator, Alert, KeyboardAvoidingView,
-  Platform, ScrollView,
+  Platform, ScrollView, Image
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -177,7 +177,7 @@ function RegisterForm({ onSwitch }) {
 
   return (
     <View style={s.form}>
-      <Text style={s.formTitle}>Create Account 🛍️</Text>
+      <Text style={s.formTitle}>Create your account.</Text>
       <Text style={s.formSub}>Set up your sari-sari store</Text>
 
       <InputField label="Full Name"        value={name}      onChangeText={setName}      placeholder="e.g. Maria Santos"            autoCapitalize="words" />
@@ -230,10 +230,13 @@ export default function LoginScreen() {
           {/* Logo */}
           <View style={s.logoArea}>
             <View style={s.logoBox}>
-              <Text style={s.logoEmoji}>🛍️</Text>
+                 <Image
+             source={require('./assets/adaptive-icon.png')}
+             style={{ width: 90, height: 90 }}
+           />
             </View>
             <Text style={s.appName}>TindaHero</Text>
-            <Text style={s.tagline}>Your sari-sari store, simplified.</Text>
+            {/* <Text style={s.tagline}>Your sari-sari store, simplified.</Text> */}
           </View>
 
           {/* Tab switcher */}

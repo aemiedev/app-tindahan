@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
   StatusBar, Platform, ActivityIndicator, Alert, KeyboardAvoidingView, Image
@@ -15,6 +15,10 @@ import SuppliersScreen from './screens/SuppliersScreen';
 // import ReportsScreen from './screens/ReportsScreen';
 
 import { LinearGradient } from 'expo-linear-gradient';
+import NetInfo from '@react-native-community/netinfo';
+
+// ── NEW: Store imports ─────────────────────────────────────────────────────────
+import { boot, teardown, setOnline } from './store/TindaStore';
 
 // ── Ivory & Seafoam palette ────────────────────────────────────────────────────
 const G = {
@@ -56,10 +60,10 @@ function AppHeader({ user, onLogout }) {
     <View style={h.bar}>
       {/* ── Logo + Name ── */}
       <View style={h.brand}>
-          <Image
-            source={require('./screens/assets/adaptive-icon.png')}
-            style={h.logo}
-          />
+        <Image
+          source={require('./screens/assets/adaptive-icon.png')}
+          style={h.logo}
+        />
         <Text style={h.appName}>Tindahero</Text>
       </View>
 
@@ -126,6 +130,26 @@ function MainApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const { user, logout } = useAuth();
 
+  // ── Boot the store as soon as we have a logged-in user ───────────────────
+  // boot() reads AsyncStorage immediately (paints cached data in ~50ms),
+  // then fires a background Firebase sync — no blocking, no loading screen.
+  useEffect(() => {
+    if (user?.uid) {
+      boot(user.uid);
+    }
+  }, [user?.uid]);
+
+  // ── Single global NetInfo listener ───────────────────────────────────────
+  // Replaces the per-screen NetInfo listeners in Dashboard/Sales/Inventory.
+  // When back online, the store automatically re-syncs and flushes pending ops.
+  useEffect(() => {
+    const unsub = NetInfo.addEventListener((state) => {
+      const connected = !!(state.isConnected && state.isInternetReachable !== false);
+      setOnline(connected);
+    });
+    return () => unsub();
+  }, []);
+
   const screens = {
     dashboard: <DashboardScreen />,
     inventory: <InventoryScreen />,
@@ -151,6 +175,15 @@ function MainApp() {
 // ── Root navigator ─────────────────────────────────────────────────────────────
 function RootNavigator() {
   const { user, loading } = useAuth();
+
+  // ── Tear down the store when user logs out ───────────────────────────────
+  // Clears all in-memory data so the next user starts clean.
+  useEffect(() => {
+    if (!user) {
+      teardown();
+    }
+  }, [user]);
+
   if (loading) return <LoadingScreen />;
   if (!user)   return <LoginScreen />;
   return <MainApp />;
@@ -185,7 +218,7 @@ const a = StyleSheet.create({
 
 const h = StyleSheet.create({
   bar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', // ← was flex-end
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md,
     backgroundColor: G.g7,
     shadowColor: G.g2,

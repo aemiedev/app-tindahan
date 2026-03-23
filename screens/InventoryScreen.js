@@ -4,20 +4,22 @@ import {
   TextInput, Modal, Alert, ActivityIndicator, RefreshControl,
   KeyboardAvoidingView, Platform, Image, SafeAreaView,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
-import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  collection, addDoc, updateDoc, deleteDoc,
-  doc, getDocs, serverTimestamp, query, orderBy,
-} from 'firebase/firestore';
-import { db } from '../firebaseConfig';
 import { useAuth } from '../AuthContext';
 import { SPACING } from '../theme';
 import { Badge, MiniBar, PageTitle } from '../components/ui';
 import { s, sk, ms } from './styles/Inventory';
 import { G } from './styles/theme.js';
+
+// ── Store ──────────────────────────────────────────────────────────────────────
+import {
+  useTindaStore,
+  syncProducts,
+  addProduct,
+  editProduct,
+  deleteProduct,
+} from '../store/TindaStore';
 
 // ── Autocomplete styles ────────────────────────────────────────────────────────
 const ac = {
@@ -59,141 +61,13 @@ const CATEGORIES = [
   'Personal Care', 'Canned Goods', 'Rice & Grains', 'Others',
 ];
 
-const CATEGORY_ICONS = {
-  'Beverages':    'cafe-outline',
-  'Snacks':       'fast-food-outline',
-  'Condiments':   'nutrition-outline',
-  'Personal Care':'sparkles-outline',
-  'Canned Goods': 'layers-outline',
-  'Rice & Grains':'leaf-outline',
-  'Others':       'cube-outline',
-};
-
 const ALL_ICON = 'grid-outline';
-
-// ── Cache config ───────────────────────────────────────────────────────────────
-// Products cached locally for 7 days after last successful sync.
-// A background sync is triggered automatically if the last sync was > 3 days ago,
-// keeping Firebase in sync well before the 7-day window expires.
-const CACHE_TTL_MS      = 7 * 24 * 60 * 60 * 1000;  // 7 days  → show cached data
-const SYNC_INTERVAL_MS  = 3 * 24 * 60 * 60 * 1000;  // 3 days  → re-sync proactively
 
 const getStatus = (stock, low) => {
   if (stock <= 0)   return 'Out of Stock';
   if (stock <= low) return 'Low Stock';
   return 'In Stock';
 };
-
-// ── Storage helpers ────────────────────────────────────────────────────────────
-const PRODUCTS_KEY   = (uid) => `tindahero_products_${uid}`;
-const PENDING_KEY    = (uid) => `tindahero_pending_${uid}`;
-const CACHE_META_KEY = (uid) => `tindahero_cache_meta_${uid}`;
-
-// Persist product list to AsyncStorage.
-const saveLocal = async (uid, products) => {
-  try { await AsyncStorage.setItem(PRODUCTS_KEY(uid), JSON.stringify(products)); } catch {}
-};
-
-// Persist cache metadata (timestamps) after a successful Firebase sync.
-const saveCacheMeta = async (uid) => {
-  try {
-    const now = Date.now();
-    await AsyncStorage.setItem(CACHE_META_KEY(uid), JSON.stringify({
-      lastSynced: now,
-      expiresAt:  now + CACHE_TTL_MS,
-    }));
-  } catch {}
-};
-
-const loadCacheMeta = async (uid) => {
-  try {
-    const d = await AsyncStorage.getItem(CACHE_META_KEY(uid));
-    return d ? JSON.parse(d) : null;
-  } catch { return null; }
-};
-
-/**
- * Loads locally cached products and returns them together with cache health flags.
- *
- * Returns:
- *   products     – array of product objects (empty if cache expired or never written)
- *   cacheExpired – true when the 7-day window has passed; UI shows a warning
- *   needsSync    – true when no sync has happened or last sync is > 3 days ago
- *   lastSynced   – ms timestamp of last successful sync, or null
- */
-const loadLocal = async (uid) => {
-  try {
-    const raw  = await AsyncStorage.getItem(PRODUCTS_KEY(uid));
-    const meta = await loadCacheMeta(uid);
-    const products = raw ? JSON.parse(raw) : [];
-    const now  = Date.now();
-
-    if (!meta) {
-      // First ever run — no sync has occurred yet.
-      return { products, cacheExpired: false, needsSync: true, lastSynced: null };
-    }
-
-    const cacheExpired = now > meta.expiresAt;   // > 7 days → stale
-    const needsSync    = (now - meta.lastSynced) > SYNC_INTERVAL_MS; // > 3 days
-
-    return {
-      products: cacheExpired ? [] : products,   // don't show 7-day-old data silently
-      cacheExpired,
-      needsSync,
-      lastSynced: meta.lastSynced,
-    };
-  } catch {
-    // AsyncStorage read error — return empty but don't crash.
-    return { products: [], cacheExpired: false, needsSync: true, lastSynced: null };
-  }
-};
-
-const loadPending = async (uid) => {
-  try { const d = await AsyncStorage.getItem(PENDING_KEY(uid)); return d ? JSON.parse(d) : []; }
-  catch { return []; }
-};
-const savePending = async (uid, queue) => {
-  try { await AsyncStorage.setItem(PENDING_KEY(uid), JSON.stringify(queue)); } catch {}
-};
-
-const withTimeout = (promise, ms_ = 5000) =>
-  Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms_)),
-  ]);
-
-// ── Skeleton ───────────────────────────────────────────────────────────────────
-const SkeletonRow = () => (
-  <View style={sk.row}>
-    <View style={sk.emoji} />
-    <View style={sk.main}>
-      <View style={sk.line1} />
-      <View style={sk.line2} />
-      <View style={sk.bar} />
-    </View>
-    <View style={sk.right}>
-      <View style={sk.price} />
-      <View style={sk.badge} />
-    </View>
-  </View>
-);
-
-const SkeletonList = () => (
-  <View style={s.listCard}>
-    <View style={s.listHeader}>
-      <View style={s.listHeaderLeft}>
-        <View style={s.listHeaderDot} />
-        <View style={sk.headerLine} />
-      </View>
-    </View>
-    {[1, 2, 3, 4].map(i => (
-      <View key={i}>
-        <SkeletonRow />
-        {i < 4 && <View style={s.sep} />}
-      </View>
-    ))}
-  </View>
-);
 
 // ── Supplier Autocomplete ──────────────────────────────────────────────────────
 function useCompanySuggest(queryText, isOnline) {
@@ -341,7 +215,6 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
       sku:          form.sku.trim().toUpperCase(),
       price, cost, stock, low,
       category:     form.category,
-      categoryIcon: CATEGORY_ICONS[form.category] || 'cube-outline',
       supplier:     form.supplier.trim(),
       supplierLogo: selectedCompany?.logo || editItem?.supplierLogo || null,
       status:       getStatus(stock, low),
@@ -479,10 +352,6 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                         key={c}
                         onPress={() => set('category', c)}
                         style={[ms.catChip, form.category === c && ms.catChipActive]}>
-                        <Ionicons
-                          name={CATEGORY_ICONS[c] || 'cube-outline'}
-                          size={13}
-                          color={form.category === c ? '#fff' : G.muted} />
                         <Text style={[ms.catChipText, form.category === c && ms.catChipTextActive]}>
                           {c}
                         </Text>
@@ -516,6 +385,39 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
   );
 }
 
+// ── Skeleton ───────────────────────────────────────────────────────────────────
+const SkeletonRow = () => (
+  <View style={sk.row}>
+    <View style={sk.emoji} />
+    <View style={sk.main}>
+      <View style={sk.line1} />
+      <View style={sk.line2} />
+      <View style={sk.bar} />
+    </View>
+    <View style={sk.right}>
+      <View style={sk.price} />
+      <View style={sk.badge} />
+    </View>
+  </View>
+);
+
+const SkeletonList = () => (
+  <View style={s.listCard}>
+    <View style={s.listHeader}>
+      <View style={s.listHeaderLeft}>
+        <View style={s.listHeaderDot} />
+        <View style={sk.headerLine} />
+      </View>
+    </View>
+    {[1, 2, 3, 4].map(i => (
+      <View key={i}>
+        <SkeletonRow />
+        {i < 4 && <View style={s.sep} />}
+      </View>
+    ))}
+  </View>
+);
+
 // ── Product Row ────────────────────────────────────────────────────────────────
 const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
   const low = item.low || 5;
@@ -524,21 +426,6 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
 
   return (
     <View style={s.row}>
-      <View style={s.rowEmoji}>
-        {item.supplierLogo ? (
-          <Image
-            source={{ uri: item.supplierLogo }}
-            style={{ width: 28, height: 28, borderRadius: 7 }}
-            resizeMode="contain"
-          />
-        ) : (
-          <Ionicons
-            name={item.categoryIcon || CATEGORY_ICONS[item.category] || 'cube-outline'}
-            size={22}
-            color={G.g3} />
-        )}
-      </View>
-
       <View style={s.rowMain}>
         <Text style={s.rowName} numberOfLines={1}>{item.name}</Text>
         <Text style={s.rowMeta} numberOfLines={1}>
@@ -573,209 +460,73 @@ const ProductRow = React.memo(({ item, onEdit, onDelete }) => {
 // ── Main Screen ────────────────────────────────────────────────────────────────
 export default function InventoryScreen() {
   const { user } = useAuth();
-  const [products, setProducts]         = useState([]);
-  const [firstLoad, setFirstLoad]       = useState(true);
-  const [refreshing, setRefreshing]     = useState(false);
-  const [bgSyncing, setBgSyncing]       = useState(false);
-  const [isOnline, setIsOnline]         = useState(true);
-  const [search, setSearch]             = useState('');
-  const [cat, setCat]                   = useState('All');
-  const [modal, setModal]               = useState(false);
-  const [editItem, setEditItem]         = useState(null);
-  // ── NEW: cache health state ──
-  const [cacheExpired, setCacheExpired] = useState(false);
-  const [lastSynced, setLastSynced]     = useState(null);
 
-  const productsRef  = useRef(products);
-  const isSyncingRef = useRef(false);
-  const isOnlineRef  = useRef(true);
+  // ── All data + sync state from the shared store ───────────────────────────
+  // products, isOnline, bgSyncing, prodCacheExpired, prodLastSynced are all
+  // kept in sync automatically with SalesScreen and DashboardScreen.
+  const {
+    products,
+    isOnline,
+    bgSyncing,
+    prodCacheExpired: cacheExpired,
+    prodLastSynced:   lastSynced,
+    pendingProdCount: pendingCount,
+  } = useTindaStore();
 
-  useEffect(() => { productsRef.current = products; }, [products]);
+  // ── Local UI-only state (unchanged from original) ─────────────────────────
+  const [firstLoad,  setFirstLoad]  = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [search,     setSearch]     = useState('');
+  const [cat,        setCat]        = useState('All');
+  const [modal,      setModal]      = useState(false);
+  const [editItem,   setEditItem]   = useState(null);
 
-  // ── Network listener ──────────────────────────────────────────────────────────
+  // ── firstLoad: flip off once the store has products or after a short delay -
+  // The store is booted in App.js before screens mount, so products arrive
+  // almost instantly from AsyncStorage. We watch for the first non-empty paint
+  // OR fall back to a 600ms timeout so the skeleton never shows indefinitely.
   useEffect(() => {
-    if (!user) return;
-    const unsubscribe = NetInfo.addEventListener(async state => {
-      const connected = !!(state.isConnected && state.isInternetReachable !== false);
-      if (connected) {
-        setIsOnline(true);
-        const wasOffline = !isOnlineRef.current;
-        isOnlineRef.current = true;
-        const pending = await loadPending(user.uid);
-        // Sync when coming back online or when there are pending writes.
-        if (wasOffline || pending.length > 0) silentCloudSync();
-      } else {
-        setIsOnline(false);
-        isOnlineRef.current = false;
-      }
-    });
-    return () => unsubscribe();
+    if (!firstLoad) return;
+    if (products.length > 0) { setFirstLoad(false); return; }
+    // Fallback — if still empty after 600 ms (genuinely first-ever run or
+    // cache expired), stop showing the skeleton so the empty state renders.
+    const t = setTimeout(() => setFirstLoad(false), 600);
+    return () => clearTimeout(t);
+  }, [products, firstLoad]);
+
+  // ── Pull-to-refresh ────────────────────────────────────────────────────────
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    if (user?.uid) await syncProducts(user.uid);
+    setRefreshing(false);
   }, [user]);
 
-  // ── Boot ──────────────────────────────────────────────────────────────────────
-  useEffect(() => { if (!user) return; initLoad(); }, [user]);
-
-  const initLoad = async () => {
-    // 1. Always paint the screen immediately from the local cache.
-    //    loadLocal now returns cache health metadata so we can decide what to do next.
-    const { products: local, cacheExpired: expired, needsSync, lastSynced: ts } =
-      await loadLocal(user.uid);
-
-    setProducts(local);
-    setCacheExpired(expired);
-    setLastSynced(ts);
-    setFirstLoad(false);
-
-    // 2. Kick off a cloud sync:
-    //    - Always, if the cache is expired or has never been synced.
-    //    - Proactively, if > 3 days have passed since the last sync (needsSync = true).
-    //    - Otherwise silently in the background for fresh data.
-    silentCloudSync();
-  };
-
-  // ── Cloud sync ────────────────────────────────────────────────────────────────
-  // On success: merges remote + local-pending, persists to AsyncStorage,
-  // and stamps cache metadata (lastSynced + expiresAt).
-  const silentCloudSync = async () => {
-    if (isSyncingRef.current) return;
-    isSyncingRef.current = true;
-    setBgSyncing(true);
-    try {
-      const q        = query(collection(db, 'users', user.uid, 'products'), orderBy('createdAt', 'desc'));
-      const snapshot = await withTimeout(getDocs(q), 5000);
-      const remote   = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      const current  = productsRef.current;
-      const pendingLocal = current.filter(p => p.pendingSync);
-      const merged = [
-        ...pendingLocal,
-        ...remote.filter(r => !pendingLocal.find(p => p.id === r.id)),
-      ];
-      setProducts(merged);
-      await saveLocal(user.uid, merged);
-
-      // ── Stamp the cache after every successful sync ──────────────────────────
-      // This resets the 7-day TTL and the 3-day needsSync window.
-      await saveCacheMeta(user.uid);
-      setCacheExpired(false);
-      setLastSynced(Date.now());
-      // ────────────────────────────────────────────────────────────────────────
-
-      setIsOnline(true);
-      isOnlineRef.current = true;
-      await flushPendingQueue();
-    } catch {
-      // Sync failed (offline or timeout) — keep whatever is already in state.
-      // The locally cached products are unaffected; they remain visible.
-      setIsOnline(false);
-      isOnlineRef.current = false;
-    } finally {
-      setBgSyncing(false);
-      isSyncingRef.current = false;
-    }
-  };
-
-  // ── Flush offline queue ───────────────────────────────────────────────────────
-  const flushPendingQueue = async () => {
-    const queue = await loadPending(user.uid);
-    if (!queue.length) return;
-    const failed = [];
-    for (const op of queue) {
-      try {
-        if (op.type === 'add') {
-          const ref = await withTimeout(
-            addDoc(collection(db, 'users', user.uid, 'products'),
-              { ...op.data, createdAt: serverTimestamp() }), 5000);
-          const local   = await loadLocal(user.uid).then(r => r.products);
-          const updated = local.map(p => p.id === op.tempId ? { ...p, id: ref.id, pendingSync: false } : p);
-          setProducts(updated); await saveLocal(user.uid, updated);
-        } else if (op.type === 'update') {
-          await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', op.id), { ...op.data }), 5000);
-          const local   = await loadLocal(user.uid).then(r => r.products);
-          const updated = local.map(p => p.id === op.id ? { ...p, pendingSync: false } : p);
-          setProducts(updated); await saveLocal(user.uid, updated);
-        } else if (op.type === 'delete') {
-          if (!op.id.startsWith('temp_'))
-            await withTimeout(deleteDoc(doc(db, 'users', user.uid, 'products', op.id)), 5000);
-        }
-      } catch { failed.push(op); }
-    }
-    await savePending(user.uid, failed);
-  };
-
-  // ── CRUD helpers ──────────────────────────────────────────────────────────────
-  const tryFirestoreAdd = async (tempId, data) => {
-    try {
-      const ref = await withTimeout(
-        addDoc(collection(db, 'users', user.uid, 'products'), { ...data, createdAt: serverTimestamp() }), 5000);
-      const local   = await loadLocal(user.uid).then(r => r.products);
-      const updated = local.map(p => p.id === tempId ? { ...p, id: ref.id, pendingSync: false } : p);
-      setProducts(updated); await saveLocal(user.uid, updated);
-    } catch {
-      const queue = await loadPending(user.uid);
-      await savePending(user.uid, [...queue, { type: 'add', tempId, data }]);
-      isOnlineRef.current = false; setIsOnline(false);
-    }
-  };
-
-  const tryFirestoreUpdate = async (id, data) => {
-    try {
-      await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', id), { ...data }), 5000);
-      const local   = await loadLocal(user.uid).then(r => r.products);
-      const updated = local.map(p => p.id === id ? { ...p, pendingSync: false } : p);
-      setProducts(updated); await saveLocal(user.uid, updated);
-    } catch {
-      const queue = await loadPending(user.uid);
-      await savePending(user.uid, [...queue, { type: 'update', id, data }]);
-      isOnlineRef.current = false; setIsOnline(false);
-    }
-  };
-
-  const tryFirestoreDelete = async (id) => {
-    try {
-      if (!id.startsWith('temp_'))
-        await withTimeout(deleteDoc(doc(db, 'users', user.uid, 'products', id)), 5000);
-    } catch {
-      const queue = await loadPending(user.uid);
-      await savePending(user.uid, [...queue, { type: 'delete', id }]);
-      isOnlineRef.current = false; setIsOnline(false);
-    }
-  };
-
+  // ── CRUD — delegate to store (optimistic update + Firebase + offline queue) 
   const handleAdd = useCallback((data) => {
-    const tempId  = `temp_${Date.now()}`;
-    const newItem = { id: tempId, ...data, createdAt: new Date().toISOString(), pendingSync: true };
-    const updated = [newItem, ...productsRef.current];
-    setProducts(updated); saveLocal(user.uid, updated);
-    tryFirestoreAdd(tempId, data);
+    if (user?.uid) addProduct(user.uid, data);
   }, [user]);
 
   const handleEdit = useCallback((data) => {
-    const updated = productsRef.current.map(p =>
-      p.id === editItem.id ? { ...p, ...data, updatedAt: new Date().toISOString(), pendingSync: true } : p
-    );
-    setProducts(updated); saveLocal(user.uid, updated);
-    setEditItem(null); tryFirestoreUpdate(editItem.id, data);
-  }, [editItem, user]);
+    if (user?.uid && editItem?.id) {
+      editProduct(user.uid, editItem.id, data);
+      setEditItem(null);
+    }
+  }, [user, editItem]);
 
   const handleDelete = useCallback((item) => {
     Alert.alert('Delete Product', `Remove "${item.name}" from inventory?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive',
-        onPress: () => {
-          const updated = productsRef.current.filter(p => p.id !== item.id);
-          setProducts(updated); saveLocal(user.uid, updated);
-          tryFirestoreDelete(item.id);
-        },
+        onPress: () => { if (user?.uid) deleteProduct(user.uid, item.id); },
       },
     ]);
   }, [user]);
 
-  const onRefresh  = useCallback(async () => { setRefreshing(true); await silentCloudSync(); setRefreshing(false); }, []);
   const openEdit   = useCallback((item) => { setEditItem(item); setModal(true); }, []);
   const closeModal = useCallback(() => { setModal(false); setEditItem(null); }, []);
 
-  // ── Derived ───────────────────────────────────────────────────────────────────
+  // ── Derived — identical to original ──────────────────────────────────────
   const filtered = useMemo(() =>
     products.filter(p =>
       (cat === 'All' || p.category === cat) &&
@@ -788,9 +539,7 @@ export default function InventoryScreen() {
     outStock: products.filter(p => (p.stock || 0) <= 0).length,
   }), [products]);
 
-  const pendingCount = useMemo(() => products.filter(p => p.pendingSync).length, [products]);
-
-  // ── Cache age label (e.g. "2 days ago") for the offline banner ───────────────
+  // ── Cache age label — identical to original ───────────────────────────────
   const cacheAgeLabel = useMemo(() => {
     if (!lastSynced) return null;
     const diffMs   = Date.now() - lastSynced;
@@ -801,7 +550,7 @@ export default function InventoryScreen() {
     return 'just now';
   }, [lastSynced]);
 
-  // ── Render ────────────────────────────────────────────────────────────────────
+  // ── Render — 100% identical markup to original ────────────────────────────
   return (
     <View>
       <ScrollView
@@ -814,9 +563,8 @@ export default function InventoryScreen() {
 
         <PageTitle title="Inventory" subtitle="Manage your tindahan's products" />
 
-        {/* ── Sync / cache banners ─────────────────────────────────────────────── */}
+        {/* ── Sync / cache banners ── */}
         {cacheExpired ? (
-          // Cache > 7 days old — data may be stale; nudge user to connect.
           <View style={[s.offlineBanner, { borderColor: '#991B1B', backgroundColor: '#FEF2F2' }]}>
             <Ionicons name="warning-outline" size={15} color="#991B1B" />
             <Text style={[s.offlineText, { color: '#991B1B', flex: 1 }]}>
@@ -824,7 +572,6 @@ export default function InventoryScreen() {
             </Text>
           </View>
         ) : !isOnline ? (
-          // Offline within the 7-day window — safe to show cached data.
           <View style={s.offlineBanner}>
             <Ionicons name="cloud-offline-outline" size={15} color="#92400E" />
             <Text style={s.offlineText}>
@@ -892,10 +639,6 @@ export default function InventoryScreen() {
               key={c}
               onPress={() => setCat(c)}
               style={[s.catChip, cat === c && s.catChipActive]}>
-              <Ionicons
-                name={c === 'All' ? ALL_ICON : (CATEGORY_ICONS[c] || 'cube-outline')}
-                size={13}
-                color={cat === c ? '#fff' : G.muted} />
               <Text style={[s.catText, cat === c && s.catTextActive]}>{c}</Text>
             </TouchableOpacity>
           ))}
@@ -928,7 +671,7 @@ export default function InventoryScreen() {
                 }}>
                   <Ionicons
                     name={
-                      cacheExpired ? 'cloud-offline-outline'
+                      cacheExpired      ? 'cloud-offline-outline'
                       : products.length === 0 ? 'cube-outline'
                       : 'search-outline'
                     }

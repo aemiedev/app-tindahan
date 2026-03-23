@@ -12,17 +12,12 @@ const AVATARS = {
 };
 
 import { LinearGradient } from 'expo-linear-gradient';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../AuthContext';
 import { s, C, G } from './styles/Dashboard.js';
 
-// ── Cache config ───────────────────────────────────────────────────────────────
-// Dashboard reads from the same AsyncStorage keys that Sales & Inventory write to.
-// We read the Sales cache meta so the sync-age banner stays consistent across screens.
-const CACHE_TTL_MS     = 7 * 24 * 60 * 60 * 1000;   // 7 days
-const SYNC_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;   // 3 days
+// ── Store (replaces the per-screen AsyncStorage reads) ────────────────────────
+import { useTindaStore, syncProducts, syncSales } from '../store/TindaStore';
 
 // ── Category icon map ─────────────────────────────────────────────────────────
 const CATEGORY_ICONS = {
@@ -37,20 +32,6 @@ const CATEGORY_ICONS = {
 
 const getCategoryIcon = (item) =>
   item?.categoryIcon || CATEGORY_ICONS[item?.category] || 'cube-outline';
-
-// ── Storage helpers ───────────────────────────────────────────────────────────
-const loadLocal = async (key) => {
-  try { const d = await AsyncStorage.getItem(key); return d ? JSON.parse(d) : []; }
-  catch { return []; }
-};
-
-// Reads the sales cache meta written by SalesScreen after every successful sync.
-const loadSalesCacheMeta = async (uid) => {
-  try {
-    const d = await AsyncStorage.getItem(`tindahero_sales_cache_meta_${uid}`);
-    return d ? JSON.parse(d) : null;
-  } catch { return null; }
-};
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 const toDate = (val) => {
@@ -69,11 +50,9 @@ const isYesterday = (val) => {
   return toDate(val).toDateString() === yesterday.toDateString();
 };
 
-// "This week" = last 7 days (including today)
 const isThisWeek = (val) =>
   (new Date() - toDate(val)) / 86400000 <= 7;
 
-// "Last week" = 8–14 days ago
 const isLastWeek = (val) => {
   const diffDays = (new Date() - toDate(val)) / 86400000;
   return diffDays > 7 && diffDays <= 14;
@@ -83,7 +62,6 @@ const formatTime = (val) =>
   toDate(val).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
 
 // ── Delta calculator ──────────────────────────────────────────────────────────
-// Returns { pct: string, up: bool } or null if both are 0.
 const calcDelta = (current, previous) => {
   if (previous === 0 && current === 0) return null;
   if (previous === 0) return { pct: '100', up: true, isNew: true };
@@ -97,10 +75,10 @@ const TIME_SLOTS = [
   { range: [4,  6],  greeting: (n) => `Early bird, ${n}!`,       saleTip: 'First sales of the day hit different.'          },
   { range: [6,  9],  greeting: (n) => `Good morning, ${n}!`,     saleTip: 'Morning rush — stock your bestsellers up front.' },
   { range: [9,  11], greeting: (n) => `Good morning, ${n}!`,     saleTip: 'Steady flow time. Keep the counters clean.'      },
-  { range: [11, 13], greeting: (n) => `Almost lunch, ${n}!`,     saleTip: 'Peak hour soon! Snacks & drinks move fast.'     },
+  { range: [11, 13], greeting: (n) => `Almost lunch, ${n}!`,     saleTip: 'Peak hour soon! Snacks & drinks move fast.'      },
   { range: [13, 15], greeting: (n) => `Good afternoon, ${n}!`,   saleTip: 'Good time to recount inventory.'                 },
-  { range: [15, 17], greeting: (n) => `Golden hour glow, ${n}!`, saleTip: 'After-school crowd coming! Top up the snacks.' },
-  { range: [17, 19], greeting: (n) => `Good evening, ${n}!`,     saleTip: 'Commuters stopping by, essentials sell fast.'   },
+  { range: [15, 17], greeting: (n) => `Golden hour glow, ${n}!`, saleTip: 'After-school crowd coming! Top up the snacks.'  },
+  { range: [17, 19], greeting: (n) => `Good evening, ${n}!`,     saleTip: 'Commuters stopping by, essentials sell fast.'    },
   { range: [19, 21], greeting: (n) => `Good evening, ${n}!`,     saleTip: 'Ulam & canned goods peak now!'                   },
   { range: [21, 23], greeting: (n) => `Winding down, ${n}?`,     saleTip: "Great time to tally today's sales."              },
   { range: [23, 24], greeting: (n) => `Almost midnight, ${n}!`,  saleTip: 'Log everything before you close up.'             },
@@ -152,7 +130,7 @@ const getRevenueEcho = (revenue, profit, salesCount, firstName) => {
   return `Wow, ${firstName}! ${fmt(revenue)} in revenue today?! That's incredible — ${fmt(profit)} in profit from ${salesCount} sales. You're absolutely crushing it! 🔥`;
 };
 
-// ── Delta Chip (reusable inline comparison badge) ─────────────────────────────
+// ── DeltaChip ─────────────────────────────────────────────────────────────────
 function DeltaChip({ current, previous, label }) {
   const d = calcDelta(current, previous);
   if (!d) return null;
@@ -180,7 +158,7 @@ function DeltaChip({ current, previous, label }) {
   );
 }
 
-// ── Revenue Modal ─────────────────────────────────────────────────────────────
+// ── RevenueModal — 100% original, untouched ───────────────────────────────────
 function RevenueModal({
   visible, onClose,
   revenue, profit, salesCount, firstName,
@@ -223,7 +201,6 @@ function RevenueModal({
 
         <Animated.View style={{
           transform: [{ translateY: slideAnim }, { scale: scaleAnim }],
-          // Cap height so content never pushes close btn off screen
           maxHeight: '88%',
         }}>
           <LinearGradient
@@ -236,16 +213,12 @@ function RevenueModal({
               overflow: 'hidden',
             }}>
 
-            {/* ── Pinned top: handle + header — always visible ── */}
             <View style={{ paddingTop: 12, paddingHorizontal: 22 }}>
-              {/* Drag handle */}
               <View style={{
                 width: 42, height: 4, borderRadius: 2,
                 backgroundColor: 'rgba(255,255,255,0.18)',
                 alignSelf: 'center', marginBottom: 18,
               }} />
-
-              {/* Modal header */}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{
@@ -279,234 +252,188 @@ function RevenueModal({
               </View>
             </View>
 
-            {/* ── Scrollable body — all cards live here ── */}
             <ScrollView
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 42 }}>
 
+              <LinearGradient
+                colors={
+                  salesCount === 0
+                    ? ['rgba(255,255,255,0.06)', 'rgba(255,255,255,0.03)']
+                    : ['rgba(42,157,143,0.20)',  'rgba(42,157,143,0.07)']
+                }
+                style={{
+                  borderRadius: 24, padding: 20, marginBottom: 12,
+                  borderWidth: 1,
+                  borderColor: salesCount === 0 ? 'rgba(255,255,255,0.10)' : 'rgba(42,157,143,0.24)',
+                }}>
 
-            {/* ── Today revenue block ── */}
-            <LinearGradient
-              colors={
-                salesCount === 0
-                  ? ['rgba(255,255,255,0.06)', 'rgba(255,255,255,0.03)']
-                  : ['rgba(42,157,143,0.20)',  'rgba(42,157,143,0.07)']
-              }
-              style={{
-                borderRadius: 24, padding: 20, marginBottom: 12,
-                borderWidth: 1,
-                borderColor: salesCount === 0 ? 'rgba(255,255,255,0.10)' : 'rgba(42,157,143,0.24)',
-              }}>
-
-              {salesCount === 0 ? (
-                <View style={{ alignItems: 'center', paddingVertical: 10, gap: 10 }}>
-                  <View style={{
-                    width: 56, height: 56, borderRadius: 18,
-                    backgroundColor: 'rgba(255,255,255,0.08)',
-                    alignItems: 'center', justifyContent: 'center',
-                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
-                  }}>
-                    <Ionicons name="storefront-outline" size={26} color="rgba(255,255,255,0.35)" />
-                  </View>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: 'rgba(255,255,255,0.55)', letterSpacing: -0.3 }}>
-                    No sales yet today
-                  </Text>
-                  <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', fontWeight: '500', textAlign: 'center', lineHeight: 19 }}>
-                    Your revenue and profit will{'\n'}show up here once you log a sale.
-                  </Text>
-                  {/* Still show yesterday for context */}
-                  {yesterdayRevenue > 0 && (
+                {salesCount === 0 ? (
+                  <View style={{ alignItems: 'center', paddingVertical: 10, gap: 10 }}>
                     <View style={{
-                      backgroundColor: 'rgba(255,255,255,0.07)',
-                      borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8,
-                      borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+                      width: 56, height: 56, borderRadius: 18,
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                      alignItems: 'center', justifyContent: 'center',
+                      borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
                     }}>
-                      <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontWeight: '600', textAlign: 'center' }}>
-                        {`Yesterday: ${fmt(yesterdayRevenue)} · ${yesterdaySalesCount} sale${yesterdaySalesCount !== 1 ? 's' : ''}`}
-                      </Text>
+                      <Ionicons name="storefront-outline" size={26} color="rgba(255,255,255,0.35)" />
                     </View>
-                  )}
-                </View>
-              ) : (
-                <>
-                  <Text style={{
-                    fontSize: 10, color: 'rgba(255,255,255,0.48)', fontWeight: '800',
-                    letterSpacing: 1.6, textTransform: 'uppercase', marginBottom: 6,
-                  }}>
-                    {/* Clearly label this as TODAY ONLY */}
-                    Today's Revenue (this day only)
-                  </Text>
-                  <Text style={{ fontSize: 48, fontWeight: '900', color: C.white, letterSpacing: -2, lineHeight: 52, marginBottom: 10 }}>
-                    {fmt(revenue)}
-                  </Text>
-
-                  {/* Today vs Yesterday delta */}
-                  <DeltaChip current={revenue} previous={yesterdayRevenue} label="yesterday" />
-
-                  {/* Stat chips */}
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                    {[
-                      {
-                        label: 'Profit',
-                        value: profit > 0 ? fmt(profit) : '—',
-                        color: profit > 0 ? '#6EE7B7' : 'rgba(255,255,255,0.30)',
-                      },
-                      {
-                        label: 'Sales',
-                        value: String(salesCount),
-                        color: C.g5,
-                      },
-                      {
-                        label: 'Margin',
-                        value: revenue > 0 && profit > 0 ? marginPct(profit, revenue) : '—',
-                        color: revenue > 0 && profit > 0 ? C.g5 : 'rgba(255,255,255,0.30)',
-                      },
-                    ].map((chip) => (
-                      <View key={chip.label} style={{
-                        flex: 1,
-                        backgroundColor: 'rgba(255,255,255,0.09)',
-                        borderRadius: 14, padding: 12,
-                        borderWidth: 1, borderColor: 'rgba(255,255,255,0.11)',
-                        alignItems: 'center',
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: 'rgba(255,255,255,0.55)', letterSpacing: -0.3 }}>
+                      No sales yet today
+                    </Text>
+                    <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', fontWeight: '500', textAlign: 'center', lineHeight: 19 }}>
+                      Your revenue and profit will{'\n'}show up here once you log a sale.
+                    </Text>
+                    {yesterdayRevenue > 0 && (
+                      <View style={{
+                        backgroundColor: 'rgba(255,255,255,0.07)',
+                        borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8,
+                        borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
                       }}>
-                        <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.42)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 }}>
-                          {chip.label}
-                        </Text>
-                        <Text style={{ fontSize: 18, fontWeight: '900', color: chip.color, letterSpacing: -0.4 }}>
-                          {chip.value}
+                        <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontWeight: '600', textAlign: 'center' }}>
+                          {`Yesterday: ${fmt(yesterdayRevenue)} · ${yesterdaySalesCount} sale${yesterdaySalesCount !== 1 ? 's' : ''}`}
                         </Text>
                       </View>
-                    ))}
+                    )}
                   </View>
-
-                  {/* Yesterday row */}
-                  <View style={{
-                    marginTop: 12,
-                    backgroundColor: 'rgba(255,255,255,0.06)',
-                    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
-                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)',
-                    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-                  }}>
-                    <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontWeight: '600' }}>
-                      {`Yesterday · ${yesterdaySalesCount} sale${yesterdaySalesCount !== 1 ? 's' : ''}`}
+                ) : (
+                  <>
+                    <Text style={{
+                      fontSize: 10, color: 'rgba(255,255,255,0.48)', fontWeight: '800',
+                      letterSpacing: 1.6, textTransform: 'uppercase', marginBottom: 6,
+                    }}>
+                      Today's Revenue (this day only)
                     </Text>
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: 'rgba(255,255,255,0.60)' }}>
-                      {fmt(yesterdayRevenue)}
+                    <Text style={{ fontSize: 48, fontWeight: '900', color: C.white, letterSpacing: -2, lineHeight: 52, marginBottom: 10 }}>
+                      {fmt(revenue)}
                     </Text>
-                  </View>
-                </>
-              )}
-            </LinearGradient>
+                    <DeltaChip current={revenue} previous={yesterdayRevenue} label="yesterday" />
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+                      {[
+                        { label: 'Profit', value: profit > 0 ? fmt(profit) : '—', color: profit > 0 ? '#6EE7B7' : 'rgba(255,255,255,0.30)' },
+                        { label: 'Sales',  value: String(salesCount), color: C.g5 },
+                        { label: 'Margin', value: revenue > 0 && profit > 0 ? marginPct(profit, revenue) : '—', color: revenue > 0 && profit > 0 ? C.g5 : 'rgba(255,255,255,0.30)' },
+                      ].map((chip) => (
+                        <View key={chip.label} style={{
+                          flex: 1, backgroundColor: 'rgba(255,255,255,0.09)',
+                          borderRadius: 14, padding: 12,
+                          borderWidth: 1, borderColor: 'rgba(255,255,255,0.11)',
+                          alignItems: 'center',
+                        }}>
+                          <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.42)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 5 }}>
+                            {chip.label}
+                          </Text>
+                          <Text style={{ fontSize: 18, fontWeight: '900', color: chip.color, letterSpacing: -0.4 }}>
+                            {chip.value}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                    <View style={{
+                      marginTop: 12, backgroundColor: 'rgba(255,255,255,0.06)',
+                      borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
+                      borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)',
+                      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+                    }}>
+                      <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontWeight: '600' }}>
+                        {`Yesterday · ${yesterdaySalesCount} sale${yesterdaySalesCount !== 1 ? 's' : ''}`}
+                      </Text>
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: 'rgba(255,255,255,0.60)' }}>
+                        {fmt(yesterdayRevenue)}
+                      </Text>
+                    </View>
+                  </>
+                )}
+              </LinearGradient>
 
-            {/* ── This week vs Last week block ── */}
-            <View style={{
-              backgroundColor: 'rgba(255,255,255,0.06)',
-              borderRadius: 20, padding: 16, marginBottom: 12,
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
-            }}>
-              <Text style={{
-                fontSize: 10, color: 'rgba(255,255,255,0.42)', fontWeight: '800',
-                textTransform: 'uppercase', letterSpacing: 1.4, marginBottom: 12,
-              }}>
-                Week Comparison (7-day windows)
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                {/* This week */}
-                <View style={{
-                  flex: 1, backgroundColor: 'rgba(42,157,143,0.14)',
-                  borderRadius: 14, padding: 14,
-                  borderWidth: 1, borderColor: 'rgba(42,157,143,0.28)',
-                }}>
-                  <Text style={{ fontSize: 10, color: C.g5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>
-                    This Week
-                  </Text>
-                  <Text style={{ fontSize: 22, fontWeight: '900', color: C.white, letterSpacing: -0.8 }}>
-                    {fmt(weekRevenue)}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.42)', fontWeight: '600', marginTop: 4 }}>
-                    {`${weekSalesCount} sale${weekSalesCount !== 1 ? 's' : ''}`}
-                  </Text>
-                  <View style={{ marginTop: 8 }}>
-                    <DeltaChip current={weekRevenue} previous={lastWeekRevenue} label="last wk" />
-                  </View>
-                </View>
-                {/* Last week */}
-                <View style={{
-                  flex: 1, backgroundColor: 'rgba(255,255,255,0.06)',
-                  borderRadius: 14, padding: 14,
-                  borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
-                }}>
-                  <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.42)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>
-                    Last Week
-                  </Text>
-                  <Text style={{ fontSize: 22, fontWeight: '900', color: 'rgba(255,255,255,0.55)', letterSpacing: -0.8 }}>
-                    {fmt(lastWeekRevenue)}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.30)', fontWeight: '600', marginTop: 4 }}>
-                    {`${lastWeekSalesCount} sale${lastWeekSalesCount !== 1 ? 's' : ''}`}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Echo message */}
-            <View style={{
-              backgroundColor: 'rgba(255,255,255,0.06)',
-              borderRadius: 18, padding: 16, marginBottom: 12,
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
-              flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-            }}>
-              <Text style={{ fontSize: 22, marginTop: 1 }}>🏪</Text>
-              <Text style={{ flex: 1, fontSize: 14, color: 'rgba(255,255,255,0.84)', lineHeight: 22, fontWeight: '500' }}>
-                {getRevenueEcho(revenue, profit, salesCount, firstName)}
-              </Text>
-            </View>
-
-            {/* Random tip */}
-            <View style={{
-              backgroundColor: 'rgba(42,157,143,0.13)',
-              borderRadius: 18, padding: 16,
-              borderWidth: 1, borderColor: 'rgba(42,157,143,0.26)',
-              flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-              marginBottom: 10,
-            }}>
               <View style={{
-                width: 38, height: 38, borderRadius: 12,
-                backgroundColor: 'rgba(42,157,143,0.28)',
-                alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                borderWidth: 1, borderColor: 'rgba(42,157,143,0.40)',
-              }}>
-                <Ionicons name={tip.icon} size={18} color={C.g5} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 10, color: C.g5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1.1, marginBottom: 5 }}>
-                  💡 Tindahan Tip
-                </Text>
-                <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.80)', lineHeight: 20, fontWeight: '500' }}>
-                  {tip.text}
-                </Text>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => setTip(getRandomTip())}
-              activeOpacity={0.70}
-              style={{
-                flexDirection: 'row', alignItems: 'center',
-                justifyContent: 'center', gap: 7,
-                paddingVertical: 13,
                 backgroundColor: 'rgba(255,255,255,0.06)',
-                borderRadius: 16,
-                borderWidth: 1, borderColor: 'rgba(255,255,255,0.11)',
+                borderRadius: 20, padding: 16, marginBottom: 12,
+                borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
               }}>
-              <Ionicons name="refresh-outline" size={15} color="rgba(255,255,255,0.50)" />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.50)' }}>
-                Another tip
-              </Text>
-            </TouchableOpacity>
+                <Text style={{
+                  fontSize: 10, color: 'rgba(255,255,255,0.42)', fontWeight: '800',
+                  textTransform: 'uppercase', letterSpacing: 1.4, marginBottom: 12,
+                }}>
+                  Week Comparison (7-day windows)
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{
+                    flex: 1, backgroundColor: 'rgba(42,157,143,0.14)',
+                    borderRadius: 14, padding: 14,
+                    borderWidth: 1, borderColor: 'rgba(42,157,143,0.28)',
+                  }}>
+                    <Text style={{ fontSize: 10, color: C.g5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>This Week</Text>
+                    <Text style={{ fontSize: 22, fontWeight: '900', color: C.white, letterSpacing: -0.8 }}>{fmt(weekRevenue)}</Text>
+                    <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.42)', fontWeight: '600', marginTop: 4 }}>{`${weekSalesCount} sale${weekSalesCount !== 1 ? 's' : ''}`}</Text>
+                    <View style={{ marginTop: 8 }}><DeltaChip current={weekRevenue} previous={lastWeekRevenue} label="last wk" /></View>
+                  </View>
+                  <View style={{
+                    flex: 1, backgroundColor: 'rgba(255,255,255,0.06)',
+                    borderRadius: 14, padding: 14,
+                    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+                  }}>
+                    <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.42)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>Last Week</Text>
+                    <Text style={{ fontSize: 22, fontWeight: '900', color: 'rgba(255,255,255,0.55)', letterSpacing: -0.8 }}>{fmt(lastWeekRevenue)}</Text>
+                    <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.30)', fontWeight: '600', marginTop: 4 }}>{`${lastWeekSalesCount} sale${lastWeekSalesCount !== 1 ? 's' : ''}`}</Text>
+                  </View>
+                </View>
+              </View>
 
-            </ScrollView>{/* ── end scrollable body ── */}
+              <View style={{
+                backgroundColor: 'rgba(255,255,255,0.06)',
+                borderRadius: 18, padding: 16, marginBottom: 12,
+                borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+                flexDirection: 'row', gap: 12, alignItems: 'flex-start',
+              }}>
+                <Text style={{ fontSize: 22, marginTop: 1 }}>🏪</Text>
+                <Text style={{ flex: 1, fontSize: 14, color: 'rgba(255,255,255,0.84)', lineHeight: 22, fontWeight: '500' }}>
+                  {getRevenueEcho(revenue, profit, salesCount, firstName)}
+                </Text>
+              </View>
+
+              <View style={{
+                backgroundColor: 'rgba(42,157,143,0.13)',
+                borderRadius: 18, padding: 16,
+                borderWidth: 1, borderColor: 'rgba(42,157,143,0.26)',
+                flexDirection: 'row', gap: 12, alignItems: 'flex-start',
+                marginBottom: 10,
+              }}>
+                <View style={{
+                  width: 38, height: 38, borderRadius: 12,
+                  backgroundColor: 'rgba(42,157,143,0.28)',
+                  alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                  borderWidth: 1, borderColor: 'rgba(42,157,143,0.40)',
+                }}>
+                  <Ionicons name={tip.icon} size={18} color={C.g5} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 10, color: C.g5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1.1, marginBottom: 5 }}>
+                    💡 Tindahan Tip
+                  </Text>
+                  <Text style={{ fontSize: 13, color: 'rgba(255,255,255,0.80)', lineHeight: 20, fontWeight: '500' }}>
+                    {tip.text}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setTip(getRandomTip())}
+                activeOpacity={0.70}
+                style={{
+                  flexDirection: 'row', alignItems: 'center',
+                  justifyContent: 'center', gap: 7, paddingVertical: 13,
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.11)',
+                }}>
+                <Ionicons name="refresh-outline" size={15} color="rgba(255,255,255,0.50)" />
+                <Text style={{ fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.50)' }}>
+                  Another tip
+                </Text>
+              </TouchableOpacity>
+
+            </ScrollView>
           </LinearGradient>
         </Animated.View>
       </Animated.View>
@@ -514,7 +441,7 @@ function RevenueModal({
   );
 }
 
-// ── Stat card ─────────────────────────────────────────────────────────────────
+// ── StatCard ──────────────────────────────────────────────────────────────────
 function StatCard({ icon, label, value, sub, warn, delta }) {
   return (
     <View style={s.statCard}>
@@ -541,7 +468,7 @@ function StatCard({ icon, label, value, sub, warn, delta }) {
   );
 }
 
-// ── Product Icon ──────────────────────────────────────────────────────────────
+// ── ProductIcon ───────────────────────────────────────────────────────────────
 function ProductIcon({ item, size = 22, color }) {
   if (item?.supplierLogo) {
     return (
@@ -557,7 +484,7 @@ function ProductIcon({ item, size = 22, color }) {
   );
 }
 
-// ── Section Header ────────────────────────────────────────────────────────────
+// ── CardHeader ────────────────────────────────────────────────────────────────
 function CardHeader({ title }) {
   return (
     <View style={s.cardHeader}>
@@ -572,112 +499,85 @@ function CardHeader({ title }) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function DashboardScreen({ onNavigate }) {
   const { user } = useAuth();
-  const [sales, setSales]               = useState([]);
-  const [products, setProducts]         = useState([]);
-  const [suppliers, setSuppliers]       = useState([]);
-  const [loading, setLoading]           = useState(true);
-  const [refreshing, setRefreshing]     = useState(false);
-  const [revenueModal, setRevenueModal] = useState(false);
-  // ── Cache / network state ──
-  const [isOnline, setIsOnline]         = useState(true);
-  const [cacheExpired, setCacheExpired] = useState(false);
-  const [lastSynced, setLastSynced]     = useState(null);
 
-  const isOnlineRef = useRef(true);
+  // ── All data comes from the shared store ──────────────────────────────────
+  // This replaces the 3 separate loadLocal() calls the original had.
+  // The store is already populated by the time this screen mounts because
+  // boot() was called in App.js on login — so loading is almost instant.
+  const {
+    products,
+    sales,
+    suppliers,
+    isOnline,
+    bgSyncing,
+    prodCacheExpired,
+    salesCacheExpired,
+    prodLastSynced,
+    salesLastSynced,
+    pendingProdCount,
+    pendingSaleCount,
+  } = useTindaStore();
+
+  // ── Local UI state (same as original) ─────────────────────────────────────
+  const [loading,      setLoading]      = useState(true);
+  const [refreshing,   setRefreshing]   = useState(false);
+  const [revenueModal, setRevenueModal] = useState(false);
+
+  // ── Replicate original loading flag behaviour ─────────────────────────────
+  // Original: setLoading(false) after loadData() resolved.
+  // Now:      we get data from the store; once the user is set, we're ready.
+  useEffect(() => {
+    if (user) setLoading(false);
+  }, [user]);
 
   const firstName = useMemo(() =>
     (user?.displayName || user?.email || 'Tindero').split(' ')[0].split('@')[0],
     [user]
   );
 
-  // ── Network listener ──────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!user) return;
-    const unsub = NetInfo.addEventListener(state => {
-      const connected = !!(state.isConnected && state.isInternetReachable !== false);
-      setIsOnline(connected);
-      isOnlineRef.current = connected;
-    });
-    return () => unsub();
-  }, [user]);
-
-  // ── Load from AsyncStorage (same keys Sales & Inventory write to) ─────────────
-  const loadData = useCallback(async () => {
-    const [s_, p, sup, meta] = await Promise.all([
-      loadLocal(`tindahero_sales_${user.uid}`),
-      loadLocal(`tindahero_products_${user.uid}`),
-      loadLocal(`tindahero_suppliers_${user.uid}`),
-      loadSalesCacheMeta(user.uid),
-    ]);
-
-    setSales(s_);
-    setProducts(p);
-    setSuppliers(sup);
-
-    if (meta) {
-      const now = Date.now();
-      setCacheExpired(now > meta.expiresAt);
-      setLastSynced(meta.lastSynced);
-    } else {
-      setCacheExpired(false);
-      setLastSynced(null);
-    }
-
-    setLoading(false);
-  }, [user]);
-
-  useEffect(() => { if (user) loadData(); }, [user]);
-
-  const onRefresh = async () => {
+  // ── Pull-to-refresh triggers a fresh Firebase sync via the store ──────────
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await loadData();
+    if (user?.uid) {
+      await Promise.all([syncProducts(user.uid), syncSales(user.uid)]);
+    }
     setRefreshing(false);
-  };
+  }, [user]);
 
-  // ── Derived — all date windows ────────────────────────────────────────────────
-  // Each bucket is ONLY its own window. The labels in the UI make this explicit.
-
-  // Today (this calendar day only)
-  const todaySales      = useMemo(() => sales.filter(s_ => isToday(s_.createdAt)),     [sales]);
-  // Yesterday (previous calendar day only)
-  const yesterdaySales  = useMemo(() => sales.filter(s_ => isYesterday(s_.createdAt)), [sales]);
-  // This week (last 7 days including today)
-  const weekSales       = useMemo(() => sales.filter(s_ => isThisWeek(s_.createdAt)),  [sales]);
-  // Last week (days 8–14 ago)
-  const lastWeekSales   = useMemo(() => sales.filter(s_ => isLastWeek(s_.createdAt)),  [sales]);
-  // Recent 5 across all time
-  const recentSales     = useMemo(() =>
+  // ── All derived calculations — 100% identical to original ─────────────────
+  const todaySales     = useMemo(() => sales.filter(s => isToday(s.createdAt)),     [sales]);
+  const yesterdaySales = useMemo(() => sales.filter(s => isYesterday(s.createdAt)), [sales]);
+  const weekSales      = useMemo(() => sales.filter(s => isThisWeek(s.createdAt)),  [sales]);
+  const lastWeekSales  = useMemo(() => sales.filter(s => isLastWeek(s.createdAt)),  [sales]);
+  const recentSales    = useMemo(() =>
     [...sales].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5),
     [sales]);
 
-  // Revenue per window
-  const todayRevenue     = useMemo(() => todaySales.reduce((t, s_)    => t + (s_.total || 0), 0), [todaySales]);
-  const todayProfit      = useMemo(() => todaySales.reduce((t, s_)    => t + (s_.profit || 0), 0), [todaySales]);
-  const yesterdayRevenue = useMemo(() => yesterdaySales.reduce((t, s_) => t + (s_.total || 0), 0), [yesterdaySales]);
-  const weekRevenue      = useMemo(() => weekSales.reduce((t, s_)     => t + (s_.total || 0), 0), [weekSales]);
-  const lastWeekRevenue  = useMemo(() => lastWeekSales.reduce((t, s_) => t + (s_.total || 0), 0), [lastWeekSales]);
-  const allRevenue       = useMemo(() => sales.reduce((t, s_)         => t + (s_.total || 0), 0), [sales]);
+  const todayRevenue     = useMemo(() => todaySales.reduce((t, s)    => t + (s.total  || 0), 0), [todaySales]);
+  const todayProfit      = useMemo(() => todaySales.reduce((t, s)    => t + (s.profit || 0), 0), [todaySales]);
+  const yesterdayRevenue = useMemo(() => yesterdaySales.reduce((t, s) => t + (s.total || 0), 0), [yesterdaySales]);
+  const weekRevenue      = useMemo(() => weekSales.reduce((t, s)     => t + (s.total  || 0), 0), [weekSales]);
+  const lastWeekRevenue  = useMemo(() => lastWeekSales.reduce((t, s) => t + (s.total  || 0), 0), [lastWeekSales]);
+  const allRevenue       = useMemo(() => sales.reduce((t, s)         => t + (s.total  || 0), 0), [sales]);
 
-  // Stock
   const outOfStock     = useMemo(() => products.filter(p => (p.stock || 0) <= 0),                                   [products]);
   const lowStock       = useMemo(() => products.filter(p => (p.stock || 0) > 0 && (p.stock || 0) <= (p.low || 5)), [products]);
   const inStockCount   = useMemo(() => products.filter(p => (p.stock || 0) > (p.low || 5)).length,                  [products]);
   const inventoryValue = useMemo(() => products.reduce((t, p) => t + ((p.stock || 0) * (p.price || 0)), 0),         [products]);
-  const activeSup      = useMemo(() => suppliers.filter(s_ => s_.status === 'Active').length,                        [suppliers]);
+  const activeSup      = useMemo(() => suppliers.filter(s => s.status === 'Active').length,                          [suppliers]);
 
-  // Best seller — today only
   const bestSeller = useMemo(() => {
     const map = {};
-    todaySales.forEach(s_ => {
-      if (!map[s_.productName]) {
-        map[s_.productName] = {
-          name: s_.productName, categoryIcon: s_.categoryIcon || null,
-          category: s_.category || null, supplierLogo: s_.supplierLogo || null,
+    todaySales.forEach(s => {
+      if (!map[s.productName]) {
+        map[s.productName] = {
+          name: s.productName, categoryIcon: s.categoryIcon || null,
+          category: s.category || null, supplierLogo: s.supplierLogo || null,
           qty: 0, revenue: 0,
         };
       }
-      map[s_.productName].qty     += s_.qty   || 0;
-      map[s_.productName].revenue += s_.total || 0;
+      map[s.productName].qty     += s.qty   || 0;
+      map[s.productName].revenue += s.total || 0;
     });
     return Object.values(map).sort((a, b) => b.revenue - a.revenue)[0] || null;
   }, [todaySales]);
@@ -688,7 +588,13 @@ export default function DashboardScreen({ onNavigate }) {
     return AVATARS.default;
   }, [outOfStock, todaySales, todayRevenue]);
 
-  // Cache age label
+  // ── Cache age label — same logic as original ──────────────────────────────
+  // Use whichever cache was synced more recently
+  const lastSynced = useMemo(() => {
+    if (!prodLastSynced && !salesLastSynced) return null;
+    return Math.max(prodLastSynced || 0, salesLastSynced || 0);
+  }, [prodLastSynced, salesLastSynced]);
+
   const cacheAgeLabel = useMemo(() => {
     if (!lastSynced) return null;
     const diffMs   = Date.now() - lastSynced;
@@ -699,6 +605,10 @@ export default function DashboardScreen({ onNavigate }) {
     return 'just now';
   }, [lastSynced]);
 
+  // Either products or sales cache expired
+  const cacheExpired = prodCacheExpired || salesCacheExpired;
+
+  // ── Original loading screen ───────────────────────────────────────────────
   if (loading) {
     return (
       <View style={s.loadWrap}>
@@ -708,6 +618,7 @@ export default function DashboardScreen({ onNavigate }) {
     );
   }
 
+  // ── Original render — 100% identical markup ───────────────────────────────
   return (
     <>
       <ScrollView
@@ -718,7 +629,7 @@ export default function DashboardScreen({ onNavigate }) {
             colors={[C.g3]} tintColor={C.g3} />
         }>
 
-        {/* ── Sync status bar — sits ABOVE the greeting ── */}
+        {/* Sync status bar */}
         {cacheExpired ? (
           <View style={{
             flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -756,7 +667,7 @@ export default function DashboardScreen({ onNavigate }) {
               <Ionicons name="cloud-offline-outline" size={15} color="#92400E" />
             </View>
             <Text style={{ fontSize: 12, color: '#92400E', fontWeight: '600', flex: 1, lineHeight: 18 }}>
-              {`Offline . Changes will sync when you're back online.`}
+              {`Offline · Changes will sync when you're back online.`}
             </Text>
           </View>
         ) : lastSynced ? (
@@ -764,7 +675,7 @@ export default function DashboardScreen({ onNavigate }) {
             flexDirection: 'row', alignItems: 'center', gap: 7,
             backgroundColor: 'rgba(42,157,143,0.07)',
             borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7,
-            marginTop:5, alignSelf: 'center',
+            marginTop: 5, alignSelf: 'center',
             borderWidth: 1, borderColor: 'rgba(42,157,143,0.18)',
           }}>
             <Ionicons name="cloud-done-outline" size={13} color={C.g3} />
@@ -774,7 +685,7 @@ export default function DashboardScreen({ onNavigate }) {
           </View>
         ) : null}
 
-        {/* ── Greeting row (greeting text left · date pill right) ── */}
+        {/* Greeting row */}
         <View style={s.greeting}>
           <View style={{ flex: 1, marginRight: 12 }}>
             <Text style={s.greetSub}>{greeting(firstName)}</Text>
@@ -789,7 +700,7 @@ export default function DashboardScreen({ onNavigate }) {
           </View>
         </View>
 
-        {/* ── Hero card — tappable — TODAY ONLY ── */}
+        {/* Hero card */}
         <TouchableOpacity
           activeOpacity={0.88}
           onPress={() => setRevenueModal(true)}
@@ -797,17 +708,13 @@ export default function DashboardScreen({ onNavigate }) {
           <LinearGradient colors={G.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
             <View style={s.heroInner}>
               <View style={{ flex: 1 }}>
-                {/* "TODAY ONLY" label makes the scope crystal clear */}
                 <Text style={[s.heroLabel, { opacity: 0.70, fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase' }]}>
                   Today's Revenue
                 </Text>
                 <Text style={s.heroValue}>{fmt(todayRevenue)}</Text>
-
-                {/* Vs yesterday inline */}
                 <View style={{ marginBottom: 6 }}>
                   <DeltaChip current={todayRevenue} previous={yesterdayRevenue} label="yesterday" />
                 </View>
-
                 <View style={s.heroBadge}>
                   <Ionicons name="trending-up-outline" size={13} color={C.white} />
                   <Text style={s.heroBadgeText}>
@@ -833,7 +740,7 @@ export default function DashboardScreen({ onNavigate }) {
           </LinearGradient>
         </TouchableOpacity>
 
-        {/* ── Stat rows ── */}
+        {/* Stat rows */}
         <View style={s.statRow}>
           <StatCard
             icon="calendar-outline"
@@ -855,10 +762,10 @@ export default function DashboardScreen({ onNavigate }) {
           <StatCard icon="person-outline"   label="Suppliers"   value={`${activeSup}`}      sub={`of ${suppliers.length} active`} />
         </View>
 
-        {/* ── Body cards ── */}
+        {/* Body */}
         <View style={s.body}>
 
-          {/* Margin inline card — today's margin */}
+          {/* Margin */}
           <View style={s.inlineCard}>
             <LinearGradient colors={G.badge} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
               <View style={s.inlineInner}>
@@ -913,7 +820,7 @@ export default function DashboardScreen({ onNavigate }) {
             </View>
           )}
 
-          {/* Best seller — today only */}
+          {/* Best seller */}
           {bestSeller && (
             <View style={s.bestCard}>
               <LinearGradient colors={G.card} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
@@ -1019,7 +926,6 @@ export default function DashboardScreen({ onNavigate }) {
         </View>
       </ScrollView>
 
-      {/* ── Revenue Modal ── */}
       <RevenueModal
         visible={revenueModal}
         onClose={() => setRevenueModal(false)}

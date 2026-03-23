@@ -4,13 +4,6 @@ import {
   TextInput, Modal, Alert, ActivityIndicator, RefreshControl,
   KeyboardAvoidingView, Platform, FlatList, Image
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import NetInfo from '@react-native-community/netinfo';
-import {
-  collection, addDoc, getDocs, serverTimestamp,
-  query, orderBy, doc, updateDoc,
-} from 'firebase/firestore';
-import { db } from '../firebaseConfig';
 import { useAuth } from '../AuthContext';
 import { SPACING } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,49 +12,12 @@ import { PageTitle } from '../components/ui';
 import { s, ms } from './styles/sales.js';
 import { G, C, GR } from './styles/theme.js';
 
-// ── Cache config ───────────────────────────────────────────────────────────────
-const CACHE_TTL_MS     = 7 * 24 * 60 * 60 * 1000;
-const SYNC_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000;
-
-// ── Storage helpers ────────────────────────────────────────────────────────────
-const SALES_KEY      = (uid) => `tindahero_sales_${uid}`;
-const PRODUCTS_KEY   = (uid) => `tindahero_products_${uid}`;
-const PENDING_KEY    = (uid) => `tindahero_sales_pending_${uid}`;
-const CACHE_META_KEY = (uid) => `tindahero_sales_cache_meta_${uid}`;
-
-const saveLocal = async (key, data) => {
-  try { await AsyncStorage.setItem(key, JSON.stringify(data)); } catch {}
-};
-const loadLocal = async (key) => {
-  try { const d = await AsyncStorage.getItem(key); return d ? JSON.parse(d) : []; }
-  catch { return []; }
-};
-const saveCacheMeta = async (uid) => {
-  try {
-    const now = Date.now();
-    await AsyncStorage.setItem(CACHE_META_KEY(uid), JSON.stringify({ lastSynced: now, expiresAt: now + CACHE_TTL_MS }));
-  } catch {}
-};
-const loadCacheMeta = async (uid) => {
-  try { const d = await AsyncStorage.getItem(CACHE_META_KEY(uid)); return d ? JSON.parse(d) : null; }
-  catch { return null; }
-};
-const loadLocalSales = async (uid) => {
-  try {
-    const raw  = await AsyncStorage.getItem(SALES_KEY(uid));
-    const meta = await loadCacheMeta(uid);
-    const sales = raw ? JSON.parse(raw) : [];
-    const now   = Date.now();
-    if (!meta) return { sales, cacheExpired: false, needsSync: true, lastSynced: null };
-    const cacheExpired = now > meta.expiresAt;
-    const needsSync    = (now - meta.lastSynced) > SYNC_INTERVAL_MS;
-    return { sales: cacheExpired ? [] : sales, cacheExpired, needsSync, lastSynced: meta.lastSynced };
-  } catch {
-    return { sales: [], cacheExpired: false, needsSync: true, lastSynced: null };
-  }
-};
-const withTimeout = (promise, ms_ = 5000) =>
-  Promise.race([promise, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms_))]);
+// ── Store ──────────────────────────────────────────────────────────────────────
+import {
+  useTindaStore,
+  syncSales,
+  recordSale,
+} from '../store/TindaStore';
 
 // ── Date normaliser ────────────────────────────────────────────────────────────
 const toISO = (value) => {
@@ -149,6 +105,7 @@ function ProductIcon({ item, size = 20, color }) {
 }
 
 // ── Record Sale Modal ──────────────────────────────────────────────────────────
+// products prop now comes from the store — always the latest prices/stock.
 function RecordSaleModal({ visible, onClose, onSave, products }) {
   const [step, setStep]         = useState(1);
   const [selected, setSelected] = useState(null);
@@ -175,11 +132,16 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
     if (q > selected.stock) { Alert.alert('Not Enough Stock', `Only ${selected.stock} units available.`); return; }
     onClose();
     onSave({
-      productId: selected.id, productName: selected.name, category: selected.category,
+      productId:    selected.id,
+      productName:  selected.name,
+      category:     selected.category,
       categoryIcon: selected.categoryIcon || getCategoryIcon(selected),
       supplierLogo: selected.supplierLogo || null,
-      qty: q, price: selected.price, cost: selected.cost || 0,
-      total, profit, payment, note: note.trim(),
+      qty: q,
+      price: selected.price,
+      cost:  selected.cost || 0,
+      total, profit, payment,
+      note: note.trim(),
     });
   };
 
@@ -218,12 +180,17 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                       <Ionicons name="cube-outline" size={30} color={G.gray} />
                     </View>
                     <Text style={ms.emptyText}>
-                      {products.filter(p => p.stock > 0).length === 0 ? 'No products in stock' : 'No products match your search'}
+                      {products.filter(p => p.stock > 0).length === 0
+                        ? 'No products in stock'
+                        : 'No products match your search'}
                     </Text>
                   </View>
                 ) : (
-                  <FlatList data={filteredProducts} keyExtractor={i => i.id}
-                    showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}
+                  <FlatList
+                    data={filteredProducts}
+                    keyExtractor={i => i.id}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={{ paddingBottom: 20 }}
                     renderItem={({ item }) => (
                       <TouchableOpacity style={ms.productRow} onPress={() => selectProduct(item)} activeOpacity={0.7}>
                         <View style={ms.productEmoji}><ProductIcon item={item} size={20} /></View>
@@ -264,11 +231,14 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   <View style={ms.field}>
                     <Text style={ms.label}>Quantity</Text>
                     <View style={ms.qtyRow}>
-                      <TouchableOpacity style={ms.qtyBtn} onPress={() => setQty(q => String(Math.max(1, (parseInt(q) || 1) - 1)))}>
+                      <TouchableOpacity style={ms.qtyBtn}
+                        onPress={() => setQty(q => String(Math.max(1, (parseInt(q) || 1) - 1)))}>
                         <Ionicons name="remove" size={20} color="#fff" />
                       </TouchableOpacity>
-                      <TextInput style={ms.qtyInput} value={qty} onChangeText={setQty} keyboardType="number-pad" textAlign="center" />
-                      <TouchableOpacity style={ms.qtyBtn} onPress={() => setQty(q => String(Math.min(selected.stock, (parseInt(q) || 0) + 1)))}>
+                      <TextInput style={ms.qtyInput} value={qty} onChangeText={setQty}
+                        keyboardType="number-pad" textAlign="center" />
+                      <TouchableOpacity style={ms.qtyBtn}
+                        onPress={() => setQty(q => String(Math.min(selected.stock, (parseInt(q) || 0) + 1)))}>
                         <Ionicons name="add" size={20} color="#fff" />
                       </TouchableOpacity>
                     </View>
@@ -306,7 +276,8 @@ function RecordSaleModal({ visible, onClose, onSave, products }) {
                   <View style={ms.field}>
                     <Text style={ms.label}>Note (optional)</Text>
                     <TextInput style={ms.input} placeholder="e.g. Regular customer, bulk order…"
-                      placeholderTextColor={G.gray} value={note} onChangeText={setNote} autoCapitalize="sentences" />
+                      placeholderTextColor={G.gray} value={note} onChangeText={setNote}
+                      autoCapitalize="sentences" />
                   </View>
                   <View style={{ height: 8 }} />
                 </ScrollView>
@@ -355,9 +326,7 @@ const SaleRow = React.memo(({ item }) => (
   </View>
 ));
 
-// ── Month strip ───────────────────────────────────────────────────────────────
-// Each chip shows: short month name (large), year (small), sale count badge,
-// and an active indicator dot in the top-right corner.
+// ── Month strip ────────────────────────────────────────────────────────────────
 function MonthStrip({ months, selectedKey, onSelect }) {
   return (
     <View style={s.stripBlock}>
@@ -368,14 +337,9 @@ function MonthStrip({ months, selectedKey, onSelect }) {
           return (
             <TouchableOpacity key={key} onPress={() => onSelect(key)} activeOpacity={0.75}
               style={[s.mChip, active && s.mChipActive]}>
-
-              {/* Active dot indicator */}
               {active && <View style={s.mDot} />}
-
               <Text style={[s.mName, active && s.mNameActive]}>{shortName}</Text>
               <Text style={[s.mYear, active && s.mYearActive]}>{year}</Text>
-
-              {/* Sale count badge */}
               <View style={[s.mBadge, active && s.mBadgeActive]}>
                 <Text style={[s.mBadgeText, active && s.mBadgeTextActive]}>
                   {count > 0 ? `${count} sale${count !== 1 ? 's' : ''}` : 'no sales'}
@@ -389,9 +353,7 @@ function MonthStrip({ months, selectedKey, onSelect }) {
   );
 }
 
-// ── Week strip ────────────────────────────────────────────────────────────────
-// Each chip shows: "Week N" label, date range (e.g. Mar 1–7), sale count badge,
-// and a "current" pill on the active week of the current month.
+// ── Week strip ─────────────────────────────────────────────────────────────────
 function WeekStrip({ weeks, weekNum, monthKey, salesByWeek, onSelect }) {
   const { month } = parseMonthKey(monthKey);
   const mo = MONTH_SHORT[month];
@@ -405,8 +367,6 @@ function WeekStrip({ weeks, weekNum, monthKey, salesByWeek, onSelect }) {
           return (
             <TouchableOpacity key={w.num} onPress={() => onSelect(w.num)} activeOpacity={0.75}
               style={[s.wChip, active && s.wChipActive]}>
-
-              {/* Week label + "current" pill row */}
               <View style={s.wTopRow}>
                 <Text style={[s.wLabel, active && s.wLabelActive]}>{`Week ${w.num}`}</Text>
                 {w.isCurrent && (
@@ -415,11 +375,7 @@ function WeekStrip({ weeks, weekNum, monthKey, salesByWeek, onSelect }) {
                   </View>
                 )}
               </View>
-
-              {/* Date range e.g. "Mar 1–7" */}
               <Text style={[s.wRange, active && s.wRangeActive]}>{`${mo} ${w.start}–${w.end}`}</Text>
-
-              {/* Sale count */}
               <View style={[s.wBadge, active && s.wBadgeActive]}>
                 <Text style={[s.wBadgeText, active && s.wBadgeTextActive]}>
                   {count > 0 ? `${count} sale${count !== 1 ? 's' : ''}` : 'no sales'}
@@ -436,161 +392,52 @@ function WeekStrip({ weeks, weekNum, monthKey, salesByWeek, onSelect }) {
 // ── Main screen ────────────────────────────────────────────────────────────────
 export default function SalesScreen() {
   const { user } = useAuth();
-  const [sales, setSales]               = useState([]);
-  const [products, setProducts]         = useState([]);
-  const [firstLoad, setFirstLoad]       = useState(true);
-  const [refreshing, setRefreshing]     = useState(false);
-  const [bgSyncing, setBgSyncing]       = useState(false);
-  const [isOnline, setIsOnline]         = useState(true);
-  const [modal, setModal]               = useState(false);
-  const [cacheExpired, setCacheExpired] = useState(false);
-  const [lastSynced, setLastSynced]     = useState(null);
 
-  const [filter, setFilter]                     = useState('Today');
+  // ── All data + sync state from the shared store ───────────────────────────
+  // products always has the latest prices/stock from InventoryScreen — no stale reads.
+  const {
+    sales,
+    products,
+    isOnline,
+    bgSyncing,
+    salesCacheExpired: cacheExpired,
+    salesLastSynced:   lastSynced,
+    pendingSaleCount:  pendingCount,
+  } = useTindaStore();
+
+  // ── Local UI-only state (unchanged from original) ─────────────────────────
+  const [firstLoad,  setFirstLoad]  = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [modal,      setModal]      = useState(false);
+
+  const [filter,           setFilter]           = useState('Today');
   const [selectedMonthKey, setSelectedMonthKey] = useState(currentMonthKey);
-  const [weekNum, setWeekNum]                   = useState(getCurrentWeekOfMonth);
+  const [weekNum,          setWeekNum]          = useState(getCurrentWeekOfMonth);
 
-  const salesRef     = useRef(sales);
-  const isSyncingRef = useRef(false);
-  const isOnlineRef  = useRef(true);
-
-  useEffect(() => { salesRef.current = sales; }, [sales]);
-
+  // ── firstLoad: flip off once the store has data or after 600ms ───────────
+  // Mirrors the same pattern used in InventoryScreen.
   useEffect(() => {
-    if (!user) return;
-    const unsub = NetInfo.addEventListener(async state => {
-      const connected = !!(state.isConnected && state.isInternetReachable !== false);
-      if (connected) {
-        setIsOnline(true);
-        const wasOffline = !isOnlineRef.current;
-        isOnlineRef.current = true;
-        const pending = await loadLocal(PENDING_KEY(user.uid));
-        if (wasOffline || pending.length > 0) silentCloudSync();
-      } else {
-        setIsOnline(false);
-        isOnlineRef.current = false;
-      }
-    });
-    return () => unsub();
-  }, [user]);
+    if (!firstLoad) return;
+    if (sales.length > 0 || products.length > 0) { setFirstLoad(false); return; }
+    const t = setTimeout(() => setFirstLoad(false), 600);
+    return () => clearTimeout(t);
+  }, [sales, products, firstLoad]);
 
-  useEffect(() => { if (!user) return; initLoad(); }, [user]);
-
-  const initLoad = async () => {
-    const [{ sales: localSales, cacheExpired: expired, lastSynced: ts }, localProducts] =
-      await Promise.all([loadLocalSales(user.uid), loadLocal(PRODUCTS_KEY(user.uid))]);
-    setSales(localSales.map(s => ({ ...s, createdAt: toISO(s.createdAt) })));
-    setProducts(localProducts);
-    setCacheExpired(expired);
-    setLastSynced(ts);
-    setFirstLoad(false);
-    silentCloudSync();
-  };
-
-  const silentCloudSync = async () => {
-    if (isSyncingRef.current) return;
-    isSyncingRef.current = true;
-    setBgSyncing(true);
-    try {
-      const q        = query(collection(db, 'users', user.uid, 'sales'), orderBy('createdAt', 'desc'));
-      const snapshot = await withTimeout(getDocs(q), 5000);
-      const remote   = snapshot.docs.map(d => {
-        const data = d.data();
-        return { id: d.id, ...data, createdAt: toISO(data.createdAt) };
-      });
-      const current = salesRef.current;
-      const pending = current.filter(s => s.pendingSync);
-      const merged  = [...pending, ...remote.filter(r => !pending.find(p => p.id === r.id))];
-      setSales(merged);
-      await saveLocal(SALES_KEY(user.uid), merged);
-      await saveCacheMeta(user.uid);
-      setCacheExpired(false);
-      setLastSynced(Date.now());
-      setIsOnline(true);
-      isOnlineRef.current = true;
-      await flushPendingQueue();
-      const pSnap   = await withTimeout(getDocs(collection(db, 'users', user.uid, 'products')), 5000);
-      const remoteP = pSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setProducts(remoteP);
-      await saveLocal(PRODUCTS_KEY(user.uid), remoteP);
-    } catch {
-      setIsOnline(false);
-      isOnlineRef.current = false;
-    } finally {
-      setBgSyncing(false);
-      isSyncingRef.current = false;
-    }
-  };
-
-  const flushPendingQueue = async () => {
-    const queue = await loadLocal(PENDING_KEY(user.uid));
-    if (!queue.length) return;
-    const failed = [];
-    for (const op of queue) {
-      try {
-        if (op.type === 'add') {
-          const ref = await withTimeout(
-            addDoc(collection(db, 'users', user.uid, 'sales'), { ...op.data, createdAt: serverTimestamp() }), 5000);
-          if (!op.productId.startsWith('temp_'))
-            await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', op.productId), { stock: op.newStock }), 5000);
-          const local   = await loadLocal(SALES_KEY(user.uid));
-          const updated = local.map(s => s.id === op.tempId ? { ...s, id: ref.id, pendingSync: false } : s);
-          setSales(updated);
-          await saveLocal(SALES_KEY(user.uid), updated);
-        }
-      } catch { failed.push(op); }
-    }
-    await saveLocal(PENDING_KEY(user.uid), failed);
-  };
-
-  const handleSale = useCallback(async (data) => {
-    const tempId   = `temp_${Date.now()}`;
-    const now      = new Date().toISOString();
-    const newSale  = { id: tempId, ...data, createdAt: now, pendingSync: true };
-    const newStock = (products.find(p => p.id === data.productId)?.stock || 0) - data.qty;
-
-    const updatedSales = [newSale, ...salesRef.current];
-    setSales(updatedSales);
-    await saveLocal(SALES_KEY(user.uid), updatedSales);
-
-    const updatedProducts = products.map(p =>
-      p.id === data.productId
-        ? { ...p, stock: newStock,
-            status: newStock <= 0 ? 'Out of Stock' : newStock <= (p.low || 5) ? 'Low Stock' : 'In Stock' }
-        : p
-    );
-    setProducts(updatedProducts);
-    await saveLocal(PRODUCTS_KEY(user.uid), updatedProducts);
-
-    try {
-      const ref = await withTimeout(
-        addDoc(collection(db, 'users', user.uid, 'sales'), { ...data, createdAt: serverTimestamp() }), 5000);
-      await withTimeout(updateDoc(doc(db, 'users', user.uid, 'products', data.productId), { stock: newStock }), 5000);
-      const latest = await loadLocal(SALES_KEY(user.uid));
-      const synced = latest.map(s =>
-        s.id === tempId ? { ...s, id: ref.id, pendingSync: false, createdAt: toISO(s.createdAt) } : s);
-      setSales(synced);
-      await saveLocal(SALES_KEY(user.uid), synced);
-      setIsOnline(true);
-    } catch {
-      setIsOnline(false);
-      isOnlineRef.current = false;
-      const queue = await loadLocal(PENDING_KEY(user.uid));
-      await saveLocal(PENDING_KEY(user.uid), [
-        ...queue, { type: 'add', tempId, data, productId: data.productId, newStock },
-      ]);
-    }
-  }, [products, user]);
-
+  // ── Pull-to-refresh ────────────────────────────────────────────────────────
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await silentCloudSync();
+    if (user?.uid) await syncSales(user.uid);
     setRefreshing(false);
-  }, []);
+  }, [user]);
 
-  // ── Derived ───────────────────────────────────────────────────────────────────
+  // ── Record a sale — delegates to store ────────────────────────────────────
+  // The store resolves price/cost from the latest in-memory products,
+  // deducts stock immediately, and handles Firebase + offline queue.
+  const handleSale = useCallback((data) => {
+    if (user?.uid) recordSale(user.uid, data);
+  }, [user]);
 
-  // Count sales per month key — powers the badge on each month chip.
+  // ── Derived — 100% identical to original ──────────────────────────────────
   const salesCountByMonth = useMemo(() => {
     const map = {};
     sales.forEach(s => {
@@ -600,7 +447,6 @@ export default function SalesScreen() {
     return map;
   }, [sales]);
 
-  // Available month chips, newest-first. Current month always present.
   const availableMonths = useMemo(() => {
     const keySet = new Set(sales.map(s => getMonthKey(s.createdAt)));
     keySet.add(currentMonthKey());
@@ -616,13 +462,11 @@ export default function SalesScreen() {
       });
   }, [sales, salesCountByMonth]);
 
-  // Week tabs for selected month.
   const weeksForSelectedMonth = useMemo(
     () => getWeeksForMonthKey(selectedMonthKey),
     [selectedMonthKey],
   );
 
-  // Count sales per week of the selected month — powers the badge on each week chip.
   const salesCountByWeek = useMemo(() => {
     const map = {};
     weeksForSelectedMonth.forEach(w => {
@@ -631,7 +475,6 @@ export default function SalesScreen() {
     return map;
   }, [sales, weeksForSelectedMonth, selectedMonthKey]);
 
-  // Main filtered list.
   const filtered = useMemo(() => {
     const sorted = [...sales].sort(
       (a, b) => new Date(toISO(b.createdAt)) - new Date(toISO(a.createdAt))
@@ -644,7 +487,6 @@ export default function SalesScreen() {
     }
   }, [sales, filter, selectedMonthKey, weekNum]);
 
-  // "All" tab groups by full date.
   const grouped = useMemo(() => {
     if (filter !== 'All') return null;
     const groups = {};
@@ -655,8 +497,6 @@ export default function SalesScreen() {
     });
     return Object.entries(groups);
   }, [filtered, filter]);
-
-  const pendingCount = useMemo(() => sales.filter(s => s.pendingSync).length, [sales]);
 
   const cacheAgeLabel = useMemo(() => {
     if (!lastSynced) return null;
@@ -671,7 +511,7 @@ export default function SalesScreen() {
   const filterLabel = useMemo(() => {
     if (filter === 'Today') return 'Today';
     if (filter === 'Month') return monthKeyToLabel(selectedMonthKey);
-    if (filter === 'Week')  {
+    if (filter === 'Week') {
       const wk = weeksForSelectedMonth.find(w => w.num === weekNum);
       return wk
         ? `${monthKeyToLabel(selectedMonthKey)} · Week ${weekNum} (${MONTH_SHORT[parseMonthKey(selectedMonthKey).month]} ${wk.start}–${wk.end})`
@@ -693,6 +533,7 @@ export default function SalesScreen() {
       : (weeks[weeks.length - 1]?.num ?? 1));
   };
 
+  // ── firstLoad spinner — identical to original ─────────────────────────────
   if (firstLoad) {
     return (
       <View style={s.loadingWrap}>
@@ -702,6 +543,7 @@ export default function SalesScreen() {
     );
   }
 
+  // ── Render — 100% identical markup to original ────────────────────────────
   return (
     <View style={s.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}
@@ -746,7 +588,7 @@ export default function SalesScreen() {
           ))}
         </View>
 
-        {/* ── Month strip — shown when Week or Month is active ── */}
+        {/* ── Month strip ── */}
         {(filter === 'Week' || filter === 'Month') && (
           <MonthStrip
             months={availableMonths}
@@ -755,7 +597,7 @@ export default function SalesScreen() {
           />
         )}
 
-        {/* ── Week strip — shown only when Week is active ── */}
+        {/* ── Week strip ── */}
         {filter === 'Week' && (
           <WeekStrip
             weeks={weeksForSelectedMonth}
