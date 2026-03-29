@@ -22,11 +22,14 @@
         "foregroundImage": "./screens/assets/adaptive-icon.png"
       }
     },
-    "plugins": [
-        ["expo-barcode-scanner", {
+   "plugins": [
+      [
+        "expo-camera",
+        {
           "cameraPermission": "Allow TindaHero to scan product barcodes."
-        }]
-      ],
+        }
+      ]
+],
     "extra": {
       "eas": {
         "projectId": "3ac04843-bad9-40a7-a913-d7a2bb1c8cc3"
