@@ -3,7 +3,7 @@
     "name": "TindaHero",
     "slug": "tindahero",
     "version": "1.0.0",
-    "icon": "./screens/assets/icon.png",  
+    "icon": "./screens/assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -16,13 +16,21 @@
       "bundleIdentifier": "com.tindahero.app"
     },
     "android": {
-      "package": "com.tindahero.app",     
+      "package": "com.tindahero.app",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-       "foregroundImage": "./screens/assets/adaptive-icon.png"
+        "foregroundImage": "./screens/assets/adaptive-icon.png"
       }
     },
     "plugins": [
-    ]
+        ["expo-barcode-scanner", {
+          "cameraPermission": "Allow TindaHero to scan product barcodes."
+        }]
+      ],
+    "extra": {
+      "eas": {
+        "projectId": "3ac04843-bad9-40a7-a913-d7a2bb1c8cc3"
+      }
+    }
   }
 }

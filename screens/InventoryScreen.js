@@ -63,6 +63,9 @@ const CATEGORIES = [
 
 const ALL_ICON = 'grid-outline';
 
+// ── Markup presets (%) ─────────────────────────────────────────────────────────
+const MARKUP_PRESETS = ['10', '15', '20', '25', '30', '50'];
+
 const getStatus = (stock, low) => {
   if (stock <= 0)   return 'Out of Stock';
   if (stock <= low) return 'Low Stock';
@@ -172,6 +175,7 @@ function SupplierAutocomplete({ value, onChange, onSelect, isOnline }) {
 const EMPTY_FORM = {
   name: '', sku: '', price: '', cost: '',
   stock: '', low: '', category: 'Beverages', supplier: '',
+  markup: '20', // default 20% markup
 };
 
 function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
@@ -181,20 +185,55 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
   useEffect(() => {
     if (visible) {
       setSelectedCompany(null);
-      setForm(editItem ? {
-        name:     editItem.name      || '',
-        sku:      editItem.sku       || '',
-        price:    String(editItem.price  || ''),
-        cost:     String(editItem.cost   || ''),
-        stock:    String(editItem.stock  || ''),
-        low:      String(editItem.low    || ''),
-        category: editItem.category  || 'Beverages',
-        supplier: editItem.supplier  || '',
-      } : EMPTY_FORM);
+      if (editItem) {
+        // Back-calculate the markup from the saved price and cost when editing
+        const savedPrice  = editItem.price || 0;
+        const savedCost   = editItem.cost  || 0;
+        const backMarkup  =
+          savedCost > 0
+            ? String(Math.round(((savedPrice - savedCost) / savedCost) * 100))
+            : '20';
+
+        setForm({
+          name:     editItem.name      || '',
+          sku:      editItem.sku       || '',
+          price:    String(savedPrice),
+          cost:     String(savedCost),
+          stock:    String(editItem.stock    || ''),
+          low:      String(editItem.low      || ''),
+          category: editItem.category        || 'Beverages',
+          supplier: editItem.supplier        || '',
+          markup:   backMarkup,
+        });
+      } else {
+        setForm(EMPTY_FORM);
+      }
     }
   }, [visible, editItem]);
 
   const set = useCallback((key, val) => setForm(f => ({ ...f, [key]: val })), []);
+
+  // ── Auto-calculate SRP whenever cost or markup changes ──────────────────────
+  // Uses a ref to avoid triggering when the user manually overrides price.
+  const prevCostMarkup = useRef({ cost: '', markup: '20' });
+
+  useEffect(() => {
+    const costNum   = parseFloat(form.cost);
+    const markupNum = parseFloat(form.markup);
+
+    // Only auto-fill if cost or markup actually changed (not a manual price edit)
+    if (
+      form.cost   === prevCostMarkup.current.cost &&
+      form.markup === prevCostMarkup.current.markup
+    ) return;
+
+    prevCostMarkup.current = { cost: form.cost, markup: form.markup };
+
+    if (!isNaN(costNum) && costNum > 0 && !isNaN(markupNum) && markupNum >= 0) {
+      const computed = (costNum * (1 + markupNum / 100)).toFixed(2);
+      setForm(f => ({ ...f, price: computed }));
+    }
+  }, [form.cost, form.markup]);
 
   const handleSave = () => {
     if (!form.name.trim())  { Alert.alert('Required', 'Product name is required.'); return; }
@@ -288,19 +327,8 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
               <View style={ms.sectionDivider} />
               <Text style={ms.sectionLabel}>Pricing</Text>
 
+              {/* Row 1: Cost + Markup */}
               <View style={ms.row2}>
-                <View style={[ms.field, { flex: 1 }]}>
-                  <Text style={ms.label}>
-                    {'Selling Price (₱) '}
-                    <Text style={ms.req}>*</Text>
-                  </Text>
-                  <TextInput
-                    style={ms.input}
-                    placeholder="0.00"
-                    value={form.price}
-                    onChangeText={v => set('price', v)}
-                    keyboardType="decimal-pad" />
-                </View>
                 <View style={[ms.field, { flex: 1 }]}>
                   <Text style={ms.label}>Cost Price (₱)</Text>
                   <TextInput
@@ -310,6 +338,60 @@ function ProductFormModal({ visible, onClose, onSave, editItem, isOnline }) {
                     onChangeText={v => set('cost', v)}
                     keyboardType="decimal-pad" />
                 </View>
+                <View style={[ms.field, { flex: 1 }]}>
+                  <Text style={ms.label}>Markup (%)</Text>
+                  <TextInput
+                    style={ms.input}
+                    placeholder="20"
+                    value={form.markup}
+                    onChangeText={v => set('markup', v)}
+                    keyboardType="decimal-pad" />
+                </View>
+              </View>
+
+              {/* Markup quick-select presets */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginBottom: 10, marginTop: -4 }}>
+                <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 2 }}>
+                  {MARKUP_PRESETS.map(p => (
+                    <TouchableOpacity
+                      key={p}
+                      onPress={() => set('markup', p)}
+                      style={[
+                        ms.catChip,
+                        form.markup === p && ms.catChipActive,
+                        { paddingHorizontal: 12 },
+                      ]}>
+                      <Text style={[ms.catChipText, form.markup === p && ms.catChipTextActive]}>
+                        {p}%
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
+
+              {/* SRP — auto-filled, still manually editable */}
+              <View style={ms.field}>
+                <Text style={ms.label}>
+                  {'Selling Price / SRP (₱) '}
+                  <Text style={ms.req}>*</Text>
+                </Text>
+                <TextInput
+                  style={[
+                    ms.input,
+                    {
+                      backgroundColor: '#F0FDF4',
+                      color: '#166534',
+                      fontWeight: '700',
+                    },
+                  ]}
+                  placeholder="Auto-calculated · tap to override"
+                  placeholderTextColor="#6EE7B7"
+                  value={form.price}
+                  onChangeText={v => set('price', v)}
+                  keyboardType="decimal-pad" />
               </View>
 
               {/* ── Stock ── */}
@@ -462,8 +544,6 @@ export default function InventoryScreen() {
   const { user } = useAuth();
 
   // ── All data + sync state from the shared store ───────────────────────────
-  // products, isOnline, bgSyncing, prodCacheExpired, prodLastSynced are all
-  // kept in sync automatically with SalesScreen and DashboardScreen.
   const {
     products,
     isOnline,
@@ -473,7 +553,7 @@ export default function InventoryScreen() {
     pendingProdCount: pendingCount,
   } = useTindaStore();
 
-  // ── Local UI-only state (unchanged from original) ─────────────────────────
+  // ── Local UI-only state ───────────────────────────────────────────────────
   const [firstLoad,  setFirstLoad]  = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search,     setSearch]     = useState('');
@@ -481,15 +561,10 @@ export default function InventoryScreen() {
   const [modal,      setModal]      = useState(false);
   const [editItem,   setEditItem]   = useState(null);
 
-  // ── firstLoad: flip off once the store has products or after a short delay -
-  // The store is booted in App.js before screens mount, so products arrive
-  // almost instantly from AsyncStorage. We watch for the first non-empty paint
-  // OR fall back to a 600ms timeout so the skeleton never shows indefinitely.
+  // ── firstLoad: flip off once the store has products or after a short delay ─
   useEffect(() => {
     if (!firstLoad) return;
     if (products.length > 0) { setFirstLoad(false); return; }
-    // Fallback — if still empty after 600 ms (genuinely first-ever run or
-    // cache expired), stop showing the skeleton so the empty state renders.
     const t = setTimeout(() => setFirstLoad(false), 600);
     return () => clearTimeout(t);
   }, [products, firstLoad]);
@@ -501,7 +576,7 @@ export default function InventoryScreen() {
     setRefreshing(false);
   }, [user]);
 
-  // ── CRUD — delegate to store (optimistic update + Firebase + offline queue) 
+  // ── CRUD ───────────────────────────────────────────────────────────────────
   const handleAdd = useCallback((data) => {
     if (user?.uid) addProduct(user.uid, data);
   }, [user]);
@@ -526,7 +601,7 @@ export default function InventoryScreen() {
   const openEdit   = useCallback((item) => { setEditItem(item); setModal(true); }, []);
   const closeModal = useCallback(() => { setModal(false); setEditItem(null); }, []);
 
-  // ── Derived — identical to original ──────────────────────────────────────
+  // ── Derived ───────────────────────────────────────────────────────────────
   const filtered = useMemo(() =>
     products.filter(p =>
       (cat === 'All' || p.category === cat) &&
@@ -539,7 +614,7 @@ export default function InventoryScreen() {
     outStock: products.filter(p => (p.stock || 0) <= 0).length,
   }), [products]);
 
-  // ── Cache age label — identical to original ───────────────────────────────
+  // ── Cache age label ───────────────────────────────────────────────────────
   const cacheAgeLabel = useMemo(() => {
     if (!lastSynced) return null;
     const diffMs   = Date.now() - lastSynced;
@@ -550,7 +625,7 @@ export default function InventoryScreen() {
     return 'just now';
   }, [lastSynced]);
 
-  // ── Render — 100% identical markup to original ────────────────────────────
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <View>
       <ScrollView
